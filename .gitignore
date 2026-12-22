@@ -28,3 +28,7 @@ logs
 # OS
 .DS_Store
 Thumbs.db
+
+# Local build/test artifacts
+*.tsbuildinfo
+.verify-backup-result
