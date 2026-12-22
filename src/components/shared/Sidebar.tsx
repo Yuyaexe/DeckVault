@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -12,6 +12,7 @@ import { useAppProfile } from "@/hooks/useAppProfile";
 import { appNavItems } from "@/lib/navigation";
 import { useT } from "@/lib/i18n/context";
 import { useDataUiStore } from "@/lib/data/ui-store";
+import { useQuickSearchStore } from "@/lib/search/quick-search-store";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -121,6 +122,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       </div>
 
       <nav className="flex-1 space-y-1 p-3">
+        <QuickSearchButton collapsed={collapsed} />
         {appNavItems.map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const content = (
@@ -167,5 +169,35 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         </div>
       </div>
     </aside>
+  );
+}
+
+function QuickSearchButton({ collapsed }: { collapsed: boolean }) {
+  const t = useT();
+  const setOpen = useQuickSearchStore((s) => s.setOpen);
+  const button = (
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      aria-label={t("quickSearch.title")}
+      aria-keyshortcuts="Control+K"
+      className="mb-2 flex w-full items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      <Search className="h-4 w-4 shrink-0" />
+      {!collapsed && (
+        <>
+          <span className="flex-1 text-left">{t("quickSearch.open")}</span>
+          <kbd className="rounded border bg-muted px-1.5 text-[10px] font-medium">Ctrl K</kbd>
+        </>
+      )}
+    </button>
+  );
+
+  if (!collapsed) return button;
+  return (
+    <Tooltip delayDuration={0}>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent side="right">{t("quickSearch.title")} (Ctrl+K)</TooltipContent>
+    </Tooltip>
   );
 }

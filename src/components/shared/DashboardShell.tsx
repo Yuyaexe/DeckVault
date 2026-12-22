@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/shared/Sidebar";
 import { MobileBottomNav } from "@/components/shared/MobileBottomNav";
 import { LocalModeBanner } from "@/components/shared/LocalModeBanner";
 import { StorageFailureBanner } from "@/components/shared/StorageFailureBanner";
+import { QuickSearchDialog } from "@/components/shared/QuickSearchDialog";
 import { useCollectionUIStore } from "@/features/collection/stores/collection-ui.store";
 import { usePurchasedOverlayPrefetch } from "@/hooks/usePurchasedCardMatch";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <MobileBottomNav />
+      <QuickSearchDialog />
       {importOpen && <ImportModal open={importOpen} onOpenChange={setImportOpen} />}
     </div>
   );

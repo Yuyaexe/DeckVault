@@ -238,6 +238,12 @@ export function CardInspectDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         lang={locale === "pt-BR" ? "pt-BR" : "en"}
+        // Focus the panel, not its first button: that is "Remove from collection",
+        // and the Enter that opened the dialog (or its key repeat) would press it.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement | null)?.focus();
+        }}
         className={cn(
           "gap-0 overflow-x-hidden p-0",
           MOBILE_DIALOG_SHEET,
