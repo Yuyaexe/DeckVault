@@ -1,6 +1,8 @@
 import {
   BACKUP_VERSION,
   isAnimeCollectionBackup,
+  normalizeAnimeBinderLayout,
+  normalizeBackupLayout,
   resolveAnimeBackupFields,
   type AnimeCollectionBackup,
   type DeckVaultBackup,
@@ -59,9 +61,12 @@ export function parseBackupJson(raw: unknown): DeckVaultBackup {
       ownedCards: backup.ownedCards,
       tags: backup.tags ?? [],
       ...resolveAnimeBackupFields(backup),
+      layout: normalizeBackupLayout(backup.layout),
     };
 
-    return mergeDeckVaultCollectionsByTab(normalized);
+    const merged = mergeDeckVaultCollectionsByTab(normalized);
+    // Merging tabs gives collections new ids, so the saved binder order no longer applies.
+    return merged === normalized ? merged : { ...merged, layout: undefined };
   } catch (cause) {
     if (cause instanceof RestoreStepError) throw cause;
     throw new RestoreStepError("parse_json", cause);
@@ -83,6 +88,10 @@ export async function readBackupFile(file: File): Promise<ParsedBackupFile> {
       backup: {
         ...parsed,
         ...resolveAnimeBackupFields(parsed),
+        animeBinderLayoutByCharacter:
+          parsed.animeBinderLayoutByCharacter === undefined
+            ? undefined
+            : normalizeAnimeBinderLayout(parsed.animeBinderLayoutByCharacter),
       },
     };
   }

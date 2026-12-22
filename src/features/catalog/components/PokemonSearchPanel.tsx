@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { CardImage } from "@/components/shared/CardImage";
 import { PurchasedCardOverlay } from "@/components/shared/PurchasedCardOverlay";
 import { useT } from "@/lib/i18n/context";
+import { useDataUiStore } from "@/lib/data/ui-store";
 import { cn } from "@/lib/utils";
 import type { CardSearchResult } from "../services/card-api/types";
 import { pokemonPrintLabel, type PokemonSearchPage } from "../services/pokemon-search";
@@ -29,6 +30,9 @@ export function PokemonSearchPanel({
 }: Props) {
   const t = useT();
   const id = useId();
+  const pokemonPtBrEnabled = useDataUiStore((s) => s.pokemonPtBrEnabled);
+  const setPokemonPtBrEnabled = useDataUiStore((s) => s.setPokemonPtBrEnabled);
+  const pokemonLocale = pokemonPtBrEnabled ? "pt" : "en";
   const [query, setQuery] = useState(initialQuery);
   const [number, setNumber] = useState("");
   const [setId, setSetId] = useState("");
@@ -42,9 +46,12 @@ export function PokemonSearchPanel({
   }, [query, number]);
 
   const sets = useQuery<{ id: string; name: string }[]>({
-    queryKey: ["pokemon-sets"],
+    queryKey: ["pokemon-sets", pokemonLocale],
     queryFn: async ({ signal }) => {
-      const response = await fetch("/api/cards/pokemon/sets", { signal });
+      const url = pokemonLocale === "pt"
+        ? "/api/cards/pokemon/sets?locale=pt"
+        : "/api/cards/pokemon/sets";
+      const response = await fetch(url, { signal });
       if (!response.ok) throw new Error("sets");
       return (await response.json()).sets ?? [];
     },
@@ -54,10 +61,18 @@ export function PokemonSearchPanel({
   const hasQuery = Boolean(terms.query || terms.number || setId);
   const typing = query.trim() !== terms.query || number.trim() !== terms.number;
   const search = useInfiniteQuery({
-    queryKey: ["pokemon-search", terms.query, terms.number, setId, order],
+    queryKey: ["pokemon-search", terms.query, terms.number, setId, order, pokemonLocale],
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }): Promise<PokemonSearchPage> => {
-      const params = new URLSearchParams({ game: "pokemon", q: terms.query, number: terms.number, set: setId, order, page: String(pageParam) });
+      const params = new URLSearchParams({
+        game: "pokemon",
+        q: terms.query,
+        number: terms.number,
+        set: setId,
+        order,
+        locale: pokemonLocale,
+        page: String(pageParam),
+      });
       const response = await fetch(`/api/cards/search?${params}`, { signal });
       if (!response.ok) throw new Error("search");
       return response.json();
@@ -139,6 +154,19 @@ export function PokemonSearchPanel({
             <option value="oldest">{t("pokemonSearch.oldest")}</option>
             <option value="number">{t("pokemonSearch.number")}</option>
           </select>
+        </label>
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/10 px-3 py-2 text-sm sm:col-span-2">
+          <span>{t("pokemonSearch.ptBrToggle")}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={pokemonPtBrEnabled}
+            onChange={(event) => {
+              setSetId("");
+              setPokemonPtBrEnabled(event.target.checked);
+            }}
+            className="h-4 w-4 accent-primary"
+          />
         </label>
       </div>
 

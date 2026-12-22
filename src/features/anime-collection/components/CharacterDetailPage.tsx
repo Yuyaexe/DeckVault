@@ -124,7 +124,7 @@ export function CharacterDetailPage({
       // Compact filtered view — avoid empty pockets from the full binder.
       return visibleCards.map((card) => card.id);
     }
-    return animeBinderLayoutByCharacter[characterId] ?? [];
+    return animeBinderLayoutByCharacter[characterId] ?? characterCards.map((c) => c.id);
   }, [animeBinderLayoutByCharacter, characterId, deckFilters.size, visibleCards]);
 
   const toggleDeckFilter = useCallback((category: YugiohDeckCategory) => {
@@ -599,7 +599,7 @@ export function CharacterDetailPage({
         seriesCharacters={seriesCharacters}
         totalSpreads={totalSpreads}
         spreadSize={spreadSize}
-        binderSlotLayout={animeBinderLayoutByCharacter[character.id] ?? []}
+        binderSlotLayout={animeBinderLayoutByCharacter[character.id] ?? characterCards.map((c) => c.id)}
         cardIds={visibleCards.map((c) => c.id)}
         cardQuantitiesById={cardQuantitiesById}
         onMoveToSpread={(cardIds, targetSpread) => {

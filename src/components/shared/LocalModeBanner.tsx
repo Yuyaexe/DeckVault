@@ -6,11 +6,8 @@ import { Download, HardDrive, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAppConfig } from "@/hooks/useAppConfig";
-import { useDemoStore } from "@/lib/demo/store";
-import {
-  buildBackupPayload,
-  downloadBackup,
-} from "@/features/import/services/backup-export";
+import { downloadBackup } from "@/features/import/services/backup-export";
+import { buildCurrentBackup } from "@/features/import/services/backup-layout";
 import { useT } from "@/lib/i18n/context";
 import { readStoredString, writeStoredString } from "@/lib/storage/indexeddb-storage";
 
@@ -42,16 +39,7 @@ export function LocalModeBanner() {
   const handleDownload = () => {
     setBackingUp(true);
     try {
-      const demo = useDemoStore.getState();
-      const backup = buildBackupPayload({
-        profile: demo.profile,
-        collections: demo.collections,
-        ownedCards: demo.ownedCards,
-        tags: demo.tags,
-        animeSeries: demo.animeSeries,
-        animeCharacters: demo.animeCharacters,
-        animeCharacterCards: demo.animeCharacterCards,
-      });
+      const backup = buildCurrentBackup();
       downloadBackup(backup);
       toast.success(
         t("settings.backupSaved", {

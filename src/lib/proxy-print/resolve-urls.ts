@@ -1,5 +1,6 @@
-import { searchPokemonPage } from "@/features/catalog/services/card-api/pokemon.adapter";
-import { pokemonPrintImage } from "@/features/catalog/services/pokemon-search";
+import { resolvePokemonPrintImage } from "@/features/catalog/services/card-api/pokemon.adapter";
+import type { CatalogSearchLocale } from "@/features/catalog/services/card-api/types";
+import { mapPool } from "@/lib/proxy-print/map-pool";
 import type { DeckEntry, ProxyGame } from "@/lib/proxy-print/types";
 import { deckEntryResolveKey, uniqueKeysPreserveOrder } from "@/lib/proxy-print/parse-deck";
 import { resolveRiftboundEntriesBulk } from "@/lib/proxy-print/riftbound-resolve";
@@ -200,20 +201,21 @@ async function resolveDigimon(entries: DeckEntry[]): Promise<Record<string, stri
   return keyToUrl;
 }
 
-async function resolvePokemon(entries: DeckEntry[]): Promise<Record<string, string>> {
+async function resolvePokemon(
+  entries: DeckEntry[],
+  locale: CatalogSearchLocale = "en"
+): Promise<Record<string, string>> {
   const keyToUrl: Record<string, string> = {};
-  for (const key of uniqueKeysPreserveOrder(entries)) {
-    // An explicit print must not fall back to a different expansion or first HTML image.
+  const uniqueKeys = uniqueKeysPreserveOrder(entries);
+  await mapPool(uniqueKeys, 6, async (key) => {
     try {
-      const page = await searchPokemonPage(key, { exact: true });
-      const card = page.results[0];
-      const image = card ? pokemonPrintImage(card) : null;
+      const image = await resolvePokemonPrintImage(key, locale);
       if (image) keyToUrl[key] = image;
     } catch {
       // Leave this slot unresolved, keeping the rest of the deck available.
       // The visual picker reports catalog errors and lets the user retry.
     }
-  }
+  });
   return keyToUrl;
 }
 
@@ -235,12 +237,13 @@ async function resolveDragonball(entries: DeckEntry[]): Promise<Record<string, s
 
 export async function resolveProxyImageUrls(
   game: ProxyGame,
-  entries: DeckEntry[]
+  entries: DeckEntry[],
+  options?: { pokemonLocale?: CatalogSearchLocale }
 ): Promise<Record<string, string>> {
   if (game === "yugioh") return resolveYugioh(entries);
   if (game === "onepiece") return resolveOnepiece(entries);
   if (game === "digimon") return resolveDigimon(entries);
-  if (game === "pokemon") return resolvePokemon(entries);
+  if (game === "pokemon") return resolvePokemon(entries, options?.pokemonLocale ?? "en");
   if (game === "dragonball") return resolveDragonball(entries);
   if (game === "riftbound") {
     const resolved = await resolveRiftboundEntriesBulk(entries);

@@ -1,11 +1,20 @@
-import type { CardApiAdapter, CardDetail, CardSearchResult, CatalogSearchOptions } from "./types";
+import type {
+  CardApiAdapter,
+  CardDetail,
+  CardSearchResult,
+  CatalogSearchLocale,
+  CatalogSearchOptions,
+} from "./types";
 import { parsePokemonSearch, type PokemonSearchPage } from "../pokemon-search";
 
 const API = "https://api.pokemontcg.io/v2";
-const TCGDEX_API = "https://api.tcgdex.net/v2/en";
 const TCGDEX_PAGE_SIZE = 48;
 const POKEMON_PRIMARY_TIMEOUT_MS = 2_500;
 const POKEMON_PRIMARY_CIRCUIT_MS = 30_000;
+
+function tcgdexApiBase(locale: CatalogSearchLocale = "en"): string {
+  return locale === "pt" ? "https://api.tcgdex.net/v2/pt" : "https://api.tcgdex.net/v2/en";
+}
 
 let pokemonPrimaryCircuitOpenUntil = 0;
 
@@ -40,7 +49,7 @@ function prefixTerm(value: string): string {
 function getHeaders(): HeadersInit {
   const headers: HeadersInit = {
     Accept: "application/json",
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DeckVault/0.2.19",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DeckVault/0.2.24",
   };
   const key = process.env.POKEMON_TCG_API_KEY;
   if (key) headers["X-Api-Key"] = key;
@@ -70,7 +79,13 @@ interface TcgdexSetBrief {
   name: string;
 }
 
-let tcgdexSetsCache: { expiresAt: number; sets: Map<string, string> } | null = null;
+const tcgdexSetsCache: Record<
+  CatalogSearchLocale,
+  { expiresAt: number; sets: Map<string, string> } | null
+> = {
+  en: null,
+  pt: null,
+};
 
 function tcgdexImageUrl(
   image: string | null | undefined,
@@ -84,15 +99,19 @@ function tcgdexSetIdFromCardId(id: string): string {
   return split > 0 ? id.slice(0, split) : "";
 }
 
-async function getTcgdexSetNames(signal?: AbortSignal): Promise<Map<string, string>> {
-  if (tcgdexSetsCache && tcgdexSetsCache.expiresAt > Date.now()) {
-    return tcgdexSetsCache.sets;
+async function getTcgdexSetNames(
+  locale: CatalogSearchLocale = "en",
+  signal?: AbortSignal
+): Promise<Map<string, string>> {
+  const cached = tcgdexSetsCache[locale];
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.sets;
   }
-  const response = await fetch(`${TCGDEX_API}/sets`, { signal });
+  const response = await fetch(`${tcgdexApiBase(locale)}/sets`, { signal });
   if (!response.ok) throw new Error(`TCGdex sets HTTP ${response.status}`);
   const data = (await response.json()) as TcgdexSetBrief[];
   const sets = new Map(data.map((set) => [set.id, set.name]));
-  tcgdexSetsCache = { sets, expiresAt: Date.now() + 60 * 60 * 1000 };
+  tcgdexSetsCache[locale] = { sets, expiresAt: Date.now() + 60 * 60 * 1000 };
   return sets;
 }
 
@@ -104,9 +123,11 @@ async function searchPokemonViaTcgdex(
     page?: number;
     order?: string;
     exact?: boolean;
+    locale?: CatalogSearchLocale;
     signal?: AbortSignal;
   }
 ): Promise<PokemonSearchPage> {
+  const locale: CatalogSearchLocale = options.locale === "pt" ? "pt" : "en";
   const page = Number.isSafeInteger(options.page) && options.page! > 0 ? options.page! : 1;
   const parsed = parsePokemonSearch(query);
   const number = (options.number?.trim() || parsed.number)
@@ -126,11 +147,11 @@ async function searchPokemonViaTcgdex(
     params.set("sort:order", "ASC");
   }
 
-  const setsPromise = getTcgdexSetNames(options.signal).catch((error) => {
+  const setsPromise = getTcgdexSetNames(locale, options.signal).catch((error) => {
     if (options.signal?.aborted) throw error;
     return new Map<string, string>();
   });
-  const response = await fetch(`${TCGDEX_API}/cards?${params}`, { signal: options.signal });
+  const response = await fetch(`${tcgdexApiBase(locale)}/cards?${params}`, { signal: options.signal });
   if (!response.ok) throw new Error(`TCGdex cards HTTP ${response.status}`);
   let cards = (await response.json()) as TcgdexCardBrief[];
   const sets = await setsPromise;
@@ -188,7 +209,7 @@ function mapPokemonCard(card: PokemonCard): CardSearchResult {
 }
 
 export async function searchPokemonPage(query: string, options: {
-  setId?: string; number?: string; page?: number; order?: string; exact?: boolean; signal?: AbortSignal;
+  setId?: string; number?: string; page?: number; order?: string; exact?: boolean; locale?: CatalogSearchLocale; signal?: AbortSignal;
 } = {}): Promise<PokemonSearchPage> {
   const page = Number.isSafeInteger(options.page) && options.page! > 0 ? options.page! : 1;
   const pageSize = 48;
@@ -204,6 +225,9 @@ export async function searchPokemonPage(query: string, options: {
       : parsed.name.split(/\s+/).map((term) => `name:${prefixTerm(term)}*`).join(" "));
   }
   if (!parts.length) return { results: [], page, totalCount: 0, hasMore: false };
+  if (options.locale === "pt") {
+    return searchPokemonViaTcgdex(query, options);
+  }
   const orderBy = options.order === "oldest" ? "set.releaseDate,number,id"
     : options.order === "number" ? "number,id" : "-set.releaseDate,number,id";
   const params = new URLSearchParams({ q: parts.join(" "), page: String(page), pageSize: String(pageSize), orderBy });
@@ -235,6 +259,91 @@ export async function searchPokemonPage(query: string, options: {
   }
 }
 
+export async function resolvePokemonPrintImage(
+  query: string,
+  locale: CatalogSearchLocale = "en"
+): Promise<string | null> {
+  if (locale !== "pt") {
+    const page = await searchPokemonPage(query, { exact: true, locale: "en" });
+    const card = page.results.find((c) => Boolean(c.metadata.largeImageUrl || c.imageUrl)) ?? page.results[0];
+    if (!card) return null;
+    return typeof card.metadata.largeImageUrl === "string" ? card.metadata.largeImageUrl : card.imageUrl;
+  }
+
+  const parsed = parsePokemonSearch(query);
+  const normalizedNumber = parsed.number
+    .replace(/^#/, "")
+    .split("/")[0]
+    .replace(/^0+(?=\d)/, "")
+    .toLowerCase();
+  const normalizedSet = parsed.setCode.toLowerCase();
+
+  const scoreCandidate = (card: CardSearchResult): number => {
+    let score = 0;
+    const cardNum = (card.collectorNumber ?? "").replace(/^0+(?=\d)/, "").toLowerCase();
+    if (normalizedNumber && cardNum === normalizedNumber) score += 10;
+    if (normalizedSet && card.setCode?.toLowerCase() === normalizedSet) score += 20;
+    if (card.metadata.largeImageUrl || card.imageUrl) score += 2;
+    return score;
+  };
+
+  // 1. Direct PT-BR lookup (works for PT-BR decklists and cards with identical EN/PT names).
+  const ptDirect = await searchPokemonViaTcgdex(query, { exact: true, locale: "pt" });
+  const ptDirectBest = [...ptDirect.results]
+    .filter((c) => Boolean(c.metadata.largeImageUrl || c.imageUrl))
+    .sort((a, b) => scoreCandidate(b) - scoreCandidate(a))[0];
+  if (ptDirectBest) {
+    return typeof ptDirectBest.metadata.largeImageUrl === "string"
+      ? ptDirectBest.metadata.largeImageUrl
+      : ptDirectBest.imageUrl;
+  }
+
+  // 2. Resolve English Limitless/PTCGL name via TCGdex EN, then fetch the matching PT-BR card by ID.
+  let enPage = await searchPokemonViaTcgdex(query, { exact: true, locale: "en" });
+  if (enPage.results.length === 0) {
+    enPage = await searchPokemonViaTcgdex(query, { exact: false, locale: "en" });
+  }
+  const enCandidates = [...enPage.results].sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
+
+  for (const candidate of enCandidates.slice(0, 4)) {
+    try {
+      const ptRes = await fetch(`${tcgdexApiBase("pt")}/cards/${encodeURIComponent(candidate.externalId)}`);
+      if (!ptRes.ok) continue;
+      const ptCard = (await ptRes.json()) as TcgdexCardBrief;
+      const ptImg = tcgdexImageUrl(ptCard.image, "high");
+      if (ptImg) return ptImg;
+    } catch {
+      /* try next candidate */
+    }
+  }
+
+  // 3. If the exact print has no PT-BR scan yet (e.g. basic energy), try any PT-BR print by name, or fall back to EN image.
+  if (parsed.name) {
+    const enAny = await searchPokemonViaTcgdex(parsed.name, { exact: false, locale: "en" });
+    for (const candidate of enAny.results.slice(0, 4)) {
+      if (!candidate.imageUrl) continue;
+      try {
+        const ptRes = await fetch(`${tcgdexApiBase("pt")}/cards/${encodeURIComponent(candidate.externalId)}`);
+        if (!ptRes.ok) continue;
+        const ptCard = (await ptRes.json()) as TcgdexCardBrief;
+        const ptImg = tcgdexImageUrl(ptCard.image, "high");
+        if (ptImg) return ptImg;
+      } catch {
+        /* try next */
+      }
+    }
+  }
+
+  const enWithImage = enCandidates.find((c) => Boolean(c.metadata.largeImageUrl || c.imageUrl));
+  if (enWithImage) {
+    return typeof enWithImage.metadata.largeImageUrl === "string"
+      ? enWithImage.metadata.largeImageUrl
+      : enWithImage.imageUrl;
+  }
+
+  return null;
+}
+
 export const pokemonAdapter: CardApiAdapter = {
   gameSlug: "pokemon",
 
@@ -257,7 +366,7 @@ export const pokemonAdapter: CardApiAdapter = {
       }
     }
     if (!res?.ok) {
-      const fallback = await fetch(`${TCGDEX_API}/cards/${encodeURIComponent(externalId)}`);
+      const fallback = await fetch(`${tcgdexApiBase("en")}/cards/${encodeURIComponent(externalId)}`);
       if (!fallback.ok) return null;
       const card = (await fallback.json()) as TcgdexCardBrief & {
         rarity?: string | null;

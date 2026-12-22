@@ -9,6 +9,7 @@ import { resolveRiftboundEntriesBulk } from "@/lib/proxy-print/riftbound-resolve
 import { deckEntryResolveKey, uniqueEntriesPreserveOrder } from "@/lib/proxy-print/parse-deck";
 import { isUserUploadedCustomImage } from "@/lib/proxy-print/preview-image";
 import { resolveProxyImageUrls } from "@/lib/proxy-print/resolve-urls";
+import type { CatalogSearchLocale } from "@/features/catalog/services/card-api/types";
 import type {
   DeckEntry,
   ProxyCardVariant,
@@ -238,7 +239,8 @@ function variantToSlotFields(variant: ProxyCardVariant) {
 
 async function resolveSimpleGameEntriesBulk(
   game: ProxyGame,
-  entries: DeckEntry[]
+  entries: DeckEntry[],
+  options?: { pokemonLocale?: CatalogSearchLocale }
 ): Promise<Map<string, { name: string; variants: ProxyCardVariant[] }>> {
   const result = new Map<string, { name: string; variants: ProxyCardVariant[] }>();
 
@@ -261,7 +263,11 @@ async function resolveSimpleGameEntriesBulk(
   }
 
   const toResolve = entries.filter((e) => !isUserUploadedCustomImage(e.customImageUrl));
-  const keyToUrl = await resolveProxyImageUrls(game, toResolve.filter((e) => !(game === "pokemon" && e.customImageUrl)));
+  const keyToUrl = await resolveProxyImageUrls(
+    game,
+    toResolve.filter((e) => !(game === "pokemon" && e.customImageUrl)),
+    options
+  );
 
   for (const entry of toResolve) {
     const url = (game === "pokemon" ? entry.customImageUrl : null) || keyToUrl[entry.key];
@@ -290,13 +296,14 @@ async function resolveSimpleGameEntriesBulk(
 
 async function resolveEntriesByGame(
   game: ProxyGame,
-  entries: DeckEntry[]
+  entries: DeckEntry[],
+  options?: { pokemonLocale?: CatalogSearchLocale }
 ): Promise<Map<string, { name: string; variants: ProxyCardVariant[] }>> {
   if (game === "yugioh") return resolveYgoEntriesBulk(entries);
   if (game === "digimon") return resolveDigimonEntriesBulk(entries);
   if (game === "dragonball") return resolveDragonballEntriesBulk(entries);
   if (game === "riftbound") return resolveRiftboundEntriesBulk(entries);
-  return resolveSimpleGameEntriesBulk(game, entries);
+  return resolveSimpleGameEntriesBulk(game, entries, options);
 }
 
 export interface ProxyResolvePayload {
@@ -308,7 +315,8 @@ export interface ProxyResolvePayload {
 export async function buildProxyPrintSlots(
   defaultGame: ProxyGame,
   entries: DeckEntry[],
-  slotRefs: { slotId: string; entryKey: string; resolveKey: string; entry: DeckEntry }[]
+  slotRefs: { slotId: string; entryKey: string; resolveKey: string; entry: DeckEntry }[],
+  options?: { pokemonLocale?: CatalogSearchLocale }
 ): Promise<ProxyResolvePayload> {
   const uniqueEntries = uniqueEntriesPreserveOrder(entries);
   const gamesUsed = new Set(uniqueEntries.map((e) => e.game ?? defaultGame));
@@ -325,7 +333,7 @@ export async function buildProxyPrintSlots(
   }
 
   for (const [game, gameEntries] of byGame) {
-    const resolved = await resolveEntriesByGame(game, gameEntries);
+    const resolved = await resolveEntriesByGame(game, gameEntries, options);
     for (const [rk, data] of resolved) variantCache.set(rk, data);
   }
 

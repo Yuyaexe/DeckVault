@@ -74,7 +74,7 @@ export interface DemoStore extends DemoState {
     backup: Pick<
       DeckVaultBackup,
       "animeSeries" | "animeCharacters" | "animeCharacterCards"
-    >
+    > & { animeBinderLayoutByCharacter?: Record<string, (string | null)[]> }
   ) => void;
   addAnimeSeries: (input: {
     name: string;

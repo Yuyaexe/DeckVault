@@ -12,6 +12,20 @@ import type {
 export const BACKUP_VERSION = "1.0" as const;
 export const ANIME_BACKUP_KIND = "anime-collection" as const;
 
+/** Binder pockets: card ids, with null for an empty pocket. */
+export type BinderSlotLayout = (string | null)[];
+
+/**
+ * Card organization that lives outside the main collection data.
+ * Optional so backups made before it existed still restore.
+ */
+export interface BackupLayout {
+  collectionOrder: string[];
+  cardOrderByCollection: Record<string, string[]>;
+  binderLayoutByCollection: Record<string, BinderSlotLayout>;
+  animeBinderLayoutByCharacter: Record<string, BinderSlotLayout>;
+}
+
 export interface AnimeCollectionBackup {
   version: typeof BACKUP_VERSION;
   kind: typeof ANIME_BACKUP_KIND;
@@ -19,6 +33,7 @@ export interface AnimeCollectionBackup {
   animeSeries: AnimeSeries[];
   animeCharacters: AnimeCharacter[];
   animeCharacterCards: AnimeCharacterCard[];
+  animeBinderLayoutByCharacter?: Record<string, BinderSlotLayout>;
 }
 
 export interface DeckVaultBackup {
@@ -31,6 +46,41 @@ export interface DeckVaultBackup {
   animeSeries: AnimeSeries[];
   animeCharacters: AnimeCharacter[];
   animeCharacterCards: AnimeCharacterCard[];
+  layout?: BackupLayout;
+}
+
+function isIdList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === "string");
+}
+
+function isSlotLayout(value: unknown): value is BinderSlotLayout {
+  return Array.isArray(value) && value.every((id) => id === null || typeof id === "string");
+}
+
+function pickRecord<T>(value: unknown, isEntry: (entry: unknown) => entry is T): Record<string, T> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const result: Record<string, T> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (isEntry(entry)) result[key] = entry;
+  }
+  return result;
+}
+
+/** Anime binder pockets from a backup; malformed entries are dropped. */
+export function normalizeAnimeBinderLayout(value: unknown): Record<string, BinderSlotLayout> {
+  return pickRecord(value, isSlotLayout);
+}
+
+/** Keeps only well-formed layout data; returns undefined when the backup has none. */
+export function normalizeBackupLayout(value: unknown): BackupLayout | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  return {
+    collectionOrder: isIdList(raw.collectionOrder) ? raw.collectionOrder : [],
+    cardOrderByCollection: pickRecord(raw.cardOrderByCollection, isIdList),
+    binderLayoutByCollection: pickRecord(raw.binderLayoutByCollection, isSlotLayout),
+    animeBinderLayoutByCharacter: normalizeAnimeBinderLayout(raw.animeBinderLayoutByCharacter),
+  };
 }
 
 /** Defaults for older backups / CT imports without Anime Collection. */

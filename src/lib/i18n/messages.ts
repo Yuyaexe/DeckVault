@@ -123,6 +123,8 @@ export const messages = {
     "settings.restore": "Restore",
     "settings.backupSaved": "Backup saved ({cards} cards, {collections} collections, {anime} anime cards)",
     "settings.backupFailed": "Failed to create backup",
+    "storage.saveFailed":
+      "Your latest changes could not be saved to this computer. Download a backup now so you do not lose them, and do not close DeckVault before that.",
     "settings.restoreSuccessCloud":
       "Merged into cloud: {cards} cards across {collections} collections; anime replaced locally ({anime} anime cards)",
     "settings.restoreSuccessLocal":
@@ -207,6 +209,7 @@ export const messages = {
     "collection.dismissQtyBanner": "Dismiss",
 
     "quickAdd.title": "Quick Add",
+    "quickAdd.minimize": "Minimize Quick Add",
     "quickAdd.choosePrint": "Choose print",
     "quickAdd.advancedTitle": "Advanced search",
     "quickAdd.choosePrintDescription": "{name} — select set and rarity",
@@ -368,6 +371,7 @@ export const messages = {
     "proxyPrint.partialResolve": "{count} card(s) could not be resolved",
     "proxyPrint.needPreview": "Generate a preview first",
     "proxyPrint.autoPreview": "Auto-update preview",
+    "proxyPrint.pokemonPtBr": "Pokémon cards in PT-BR",
     "proxyPrint.gameMixed": "Mixed deck — use #digimon / #dragonball / #yugioh sections",
     "proxyPrint.mixedDeckHint": "Sections #digimon, #dragonball, #yugioh, etc. override the game above.",
     "proxyPrint.syntaxHint":
@@ -506,6 +510,8 @@ export const messages = {
     "settings.backupSaved":
       "Backup salvo ({cards} cartas, {collections} coleções, {anime} cartas anime)",
     "settings.backupFailed": "Falha ao criar backup",
+    "storage.saveFailed":
+      "Suas últimas alterações não puderam ser salvas neste computador. Baixe um backup agora para não perdê-las e não feche o DeckVault antes disso.",
     "settings.restoreSuccessCloud":
       "Mesclado na nuvem: {cards} cartas em {collections} coleções; anime substituída localmente ({anime} cartas anime)",
     "settings.restoreSuccessLocal":
@@ -590,6 +596,7 @@ export const messages = {
     "collection.dismissQtyBanner": "Dispensar",
 
     "quickAdd.title": "Adicionar rápido",
+    "quickAdd.minimize": "Minimizar adicionar cartas",
     "quickAdd.choosePrint": "Escolher print",
     "quickAdd.advancedTitle": "Busca avançada",
     "quickAdd.choosePrintDescription": "{name} — selecione conjunto e raridade",
@@ -751,6 +758,7 @@ export const messages = {
     "proxyPrint.partialResolve": "{count} carta(s) não foram resolvidas",
     "proxyPrint.needPreview": "Gera a pré-visualização primeiro",
     "proxyPrint.autoPreview": "Atualizar pré-visualização automaticamente",
+    "proxyPrint.pokemonPtBr": "Cartas de Pokémon em PT-BR",
     "proxyPrint.gameMixed": "Deck misto — use secções #digimon / #dragonball / #yugioh",
     "proxyPrint.mixedDeckHint": "Secções #digimon, #dragonball, #yugioh, etc. substituem o jogo acima.",
     "proxyPrint.syntaxHint":

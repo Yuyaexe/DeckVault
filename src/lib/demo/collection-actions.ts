@@ -606,6 +606,10 @@ restoreFromBackup: (backup) => {
     animeCardTombstones: [],
     animeCharacterTombstones: [],
     animeSeriesTombstones: [],
+    // Older backups carry no binder pockets: keep the current ones instead of clearing them.
+    ...(backup.layout
+      ? { animeBinderLayoutByCharacter: backup.layout.animeBinderLayoutByCharacter }
+      : {}),
   });
 },
 
@@ -618,6 +622,9 @@ restoreAnimeCollectionFromBackup: (backup) => {
     animeCardTombstones: [],
     animeCharacterTombstones: [],
     animeSeriesTombstones: [],
+    ...(backup.animeBinderLayoutByCharacter
+      ? { animeBinderLayoutByCharacter: backup.animeBinderLayoutByCharacter }
+      : {}),
   });
 },
 

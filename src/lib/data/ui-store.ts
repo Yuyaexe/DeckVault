@@ -17,6 +17,7 @@ interface DataUiStore {
   quickAddSidebarWidth: number;
   quickAddSidebarOpen: boolean;
   quickAddCardDensity: "large" | "comfortable" | "compact";
+  pokemonPtBrEnabled: boolean;
   setActiveCollectionId: (id: string) => void;
   setPurchasedOverlayEnabled: (enabled: boolean) => void;
   setPurchasedOverlayColor: (color: string) => void;
@@ -26,6 +27,7 @@ interface DataUiStore {
   setQuickAddSidebarWidth: (width: number) => void;
   setQuickAddSidebarOpen: (open: boolean) => void;
   setQuickAddCardDensity: (density: "large" | "comfortable" | "compact") => void;
+  setPokemonPtBrEnabled: (enabled: boolean) => void;
   setCollectionOrder: (order: string[]) => void;
   setCardOrder: (collectionId: string, order: string[]) => void;
   setBinderLayout: (collectionId: string, layout: (string | null)[]) => void;
@@ -53,6 +55,7 @@ export const useDataUiStore = create<DataUiStore>()(
       quickAddSidebarWidth: 500,
       quickAddSidebarOpen: false,
       quickAddCardDensity: "compact",
+      pokemonPtBrEnabled: false,
       setActiveCollectionId: (id) => set({ activeCollectionId: id }),
       setPurchasedOverlayEnabled: (enabled) => set({ purchasedOverlayEnabled: enabled }),
       setPurchasedOverlayColor: (color) => set({ purchasedOverlayColor: color }),
@@ -65,6 +68,7 @@ export const useDataUiStore = create<DataUiStore>()(
         set({ quickAddSidebarWidth: Math.min(760, Math.max(340, Math.round(quickAddSidebarWidth))) }),
       setQuickAddSidebarOpen: (quickAddSidebarOpen) => set({ quickAddSidebarOpen }),
       setQuickAddCardDensity: (quickAddCardDensity) => set({ quickAddCardDensity }),
+      setPokemonPtBrEnabled: (pokemonPtBrEnabled) => set({ pokemonPtBrEnabled }),
       setCollectionOrder: (order) => set({ collectionOrder: order }),
       setCardOrder: (collectionId, order) =>
         set((s) => ({
@@ -123,7 +127,7 @@ export const useDataUiStore = create<DataUiStore>()(
     {
       name: "deckvault-ui",
       storage: createJSONStorage(() => indexedDbStateStorage),
-      version: 3,
+      version: 4,
       migrate: (persisted) => {
         const state = persisted as Omit<Partial<DataUiStore>, "quickAddSidebarWidth"> & {
           quickAddSidebarWidth?: number | "narrow" | "normal" | "wide";
@@ -145,12 +149,15 @@ export const useDataUiStore = create<DataUiStore>()(
             : 240;
         const quickAddSidebarOpen =
           typeof state.quickAddSidebarOpen === "boolean" ? state.quickAddSidebarOpen : false;
+        const pokemonPtBrEnabled =
+          typeof state.pokemonPtBrEnabled === "boolean" ? state.pokemonPtBrEnabled : false;
         return {
           ...state,
           appSidebarWidth,
           quickAddSidebarWidth,
           quickAddSidebarOpen,
           quickAddCardDensity: "compact",
+          pokemonPtBrEnabled,
         } as DataUiStore;
       },
     }

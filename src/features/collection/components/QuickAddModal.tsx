@@ -3,11 +3,12 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
-import { Eye, Loader2, Plus, SlidersHorizontal } from "lucide-react";
+import { Eye, Loader2, PanelRightClose, Plus, SlidersHorizontal } from "lucide-react";
 import { SearchBar } from "@/components/shared/SearchBar";
 import { CardImage } from "@/components/shared/CardImage";
 import { PurchasedCardOverlay } from "@/components/shared/PurchasedCardOverlay";
 import { CardInspectDialog } from "@/components/shared/CardInspectDialog";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ResponsiveSelect } from "@/components/ui/responsive-select";
 import {
@@ -599,6 +600,19 @@ export function QuickAddModal({
                 </>
               )}
             </div>
+            {(persistent || embedded) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+                onClick={() => setQuickAddSidebarOpen(false)}
+                aria-label={t("quickAdd.minimize")}
+                title={t("quickAdd.minimize")}
+              >
+                <PanelRightClose className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </SheetHeader>
 

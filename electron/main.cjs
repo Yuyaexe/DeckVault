@@ -8,6 +8,7 @@ try {
 const Module = require("node:module");
 const fs = require("node:fs");
 const http = require("node:http");
+const net = require("node:net");
 const path = require("node:path");
 const { registerLocalUpdates } = require("./local-update-ipc.cjs");
 const localUpdates = registerLocalUpdates({ app, ipcMain, dialog, BrowserWindow, shell, autoUpdater });
@@ -17,9 +18,62 @@ const {
   removeCardTraderToken,
 } = require("./cardtrader-config.cjs");
 
+// The collection lives in IndexedDB for the origin http://127.0.0.1:3000.
+// Changing the port would show an empty collection, so it stays fixed.
 const PORT = 3000;
+const APP_ORIGIN = `http://127.0.0.1:${PORT}`;
 const startupLog = path.join(app.getPath("temp"), "deckvault-startup.log");
 process.env.DECKVAULT_DESKTOP = "1";
+
+// A second copy would try to start another server on the same port: focus the open one instead.
+const hasInstanceLock = app.requestSingleInstanceLock();
+let mainWindow = null;
+
+if (!hasInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+}
+
+/** Fails with a clear message when another program already uses the app's port. */
+function ensurePortAvailable(port) {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once("error", (error) => {
+      if (error?.code === "EADDRINUSE") {
+        reject(
+          new Error(
+            `A porta ${port} já está sendo usada por outro programa (por exemplo, um servidor "npm run dev" aberto). ` +
+              `Feche esse programa e abra o DeckVault de novo. Seus dados não foram alterados.`,
+          ),
+        );
+        return;
+      }
+      reject(error);
+    });
+    probe.once("listening", () => probe.close(() => resolve()));
+    probe.listen(port, "127.0.0.1");
+  });
+}
+
+/** A web page on another site; blob:, about: and the app's own pages stay inside DeckVault. */
+function isExternalUrl(url) {
+  try {
+    const parsed = new URL(url);
+    const isWeb = parsed.protocol === "https:" || parsed.protocol === "http:";
+    return isWeb && parsed.origin !== APP_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
+function openExternalUrl(url) {
+  void shell.openExternal(url);
+}
 
 async function loadDesktopConfiguration() {
   const token = await loadCardTraderToken(app.getPath("userData"));
@@ -28,9 +82,14 @@ async function loadDesktopConfiguration() {
 }
 
 function logStartupError(error) {
-  const message = error instanceof Error ? error.stack || error.message : String(error);
-  fs.appendFileSync(startupLog, `${new Date().toISOString()}\n${message}\n\n`);
-  dialog.showErrorBox("DeckVault não conseguiu iniciar", `${message}\n\nLog: ${startupLog}`);
+  const details = error instanceof Error ? error.stack || error.message : String(error);
+  const message = error instanceof Error ? error.message : String(error);
+  // The technical stack goes to the log only; the dialog shows the readable message.
+  fs.appendFileSync(startupLog, `${new Date().toISOString()}\n${details}\n\n`);
+  dialog.showErrorBox(
+    "DeckVault não conseguiu iniciar",
+    `${message}\n\nDetalhes técnicos: ${startupLog}`,
+  );
 }
 
 function isMissingUpdateManifest(error) {
@@ -96,8 +155,9 @@ function startNextServer() {
 }
 
 async function createWindow() {
+  await ensurePortAvailable(PORT);
   startNextServer();
-  await waitForServer(`http://127.0.0.1:${PORT}/collection`);
+  await waitForServer(`${APP_ORIGIN}/collection`);
 
   const window = new BrowserWindow({
     width: 1280,
@@ -114,10 +174,31 @@ async function createWindow() {
     },
   });
 
+  mainWindow = window;
+  window.on("closed", () => {
+    if (mainWindow === window) mainWindow = null;
+  });
+
+  // Links to other sites open in the default browser, not inside DeckVault.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (isExternalUrl(url)) {
+      openExternalUrl(url);
+      return { action: "deny" };
+    }
+    return { action: "allow" };
+  });
+  window.webContents.on("will-navigate", (event, url) => {
+    if (!isExternalUrl(url)) return;
+    event.preventDefault();
+    openExternalUrl(url);
+  });
+
   window.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL) => {
+    // -3 (ERR_ABORTED) is a navigation that was cancelled, e.g. an external link sent to the browser.
+    if (errorCode === -3) return;
     logStartupError(new Error(`Failed to load ${validatedURL}: ${errorCode} ${errorDescription}`));
   });
-  await window.loadURL(`http://127.0.0.1:${PORT}/collection`);
+  await window.loadURL(`${APP_ORIGIN}/collection`);
   checkForUpdates();
 }
 
@@ -242,10 +323,12 @@ ipcMain.handle("remove-cardtrader-token", async () => {
   return { configured: false };
 });
 
-app.whenReady().then(loadDesktopConfiguration).then(createWindow).catch((error) => {
-  logStartupError(error);
-  app.quit();
-});
+if (hasInstanceLock) {
+  app.whenReady().then(loadDesktopConfiguration).then(createWindow).catch((error) => {
+    logStartupError(error);
+    app.quit();
+  });
+}
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {

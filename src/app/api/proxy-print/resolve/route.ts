@@ -7,18 +7,25 @@ import {
   orderedSlotsFromZones,
 } from "@/lib/proxy-print/parse-deck";
 import { buildProxyPrintSlots } from "@/lib/proxy-print/resolve-slots";
+import type { CatalogSearchLocale } from "@/features/catalog/services/card-api/types";
 import type { ProxyGame } from "@/lib/proxy-print/types";
 import { PROXY_GAMES } from "@/lib/proxy-print/types";
 import { PROXY_PRINT_MAX_CHARS } from "@/lib/api/request-limits";
 import { enforceCatalogRateLimit } from "@/lib/api/enforce-rate-limit";
 
-async function resolveDeck(deckText: string, game: ProxyGame) {
+async function resolveDeck(
+  deckText: string,
+  game: ProxyGame,
+  pokemonLocale: CatalogSearchLocale
+) {
   const zones = loadZonesFromText(deckText, game);
   const slotRefs = orderedSlotsFromZones(zones);
   if (!slotRefs.length) return null;
 
   const entries = flattenZones(zones);
-  const { slots, missing } = await buildProxyPrintSlots(game, entries, slotRefs);
+  const { slots, missing } = await buildProxyPrintSlots(game, entries, slotRefs, {
+    pokemonLocale,
+  });
   const withImage = slots.filter((s) => s.imageUrl).length;
 
   return {
@@ -40,7 +47,9 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as {
       deckText?: string;
       game?: ProxyGame;
+      pokemonLocale?: CatalogSearchLocale;
     };
+    const pokemonLocale: CatalogSearchLocale = body.pokemonLocale === "pt" ? "pt" : "en";
 
     const deckText = body.deckText?.trim() ?? "";
     if (!deckText) {
@@ -66,7 +75,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let result = await resolveDeck(deckText, preferred);
+    const result = await resolveDeck(deckText, preferred, pokemonLocale);
     const game = preferred;
 
     if (!result) {

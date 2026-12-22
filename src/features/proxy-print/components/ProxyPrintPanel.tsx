@@ -88,6 +88,8 @@ export function ProxyPrintPanel() {
   const [spreadIndex, setSpreadIndex] = useState(0);
   const quickAddSidebarOpen = useDataUiStore((s) => s.quickAddSidebarOpen);
   const setQuickAddSidebarOpen = useDataUiStore((s) => s.setQuickAddSidebarOpen);
+  const pokemonPtBrEnabled = useDataUiStore((s) => s.pokemonPtBrEnabled);
+  const setPokemonPtBrEnabled = useDataUiStore((s) => s.setPokemonPtBrEnabled);
 
   const hasPreview = slots.length > 0;
   const isMixedDeck = useMemo(() => hasMixedGameSections(deckText), [deckText]);
@@ -203,6 +205,7 @@ export function ProxyPrintPanel() {
           // Keep `@img:` short refs — hydrate blobs client-side after resolve.
           deckText: text,
           game: defaultGameRef.current,
+          pokemonLocale: pokemonPtBrEnabled ? "pt" : "en",
         }),
         signal,
       });
@@ -216,7 +219,7 @@ export function ProxyPrintPanel() {
       const withOverrides = applyVariantOverrides(data.slots as ProxyPrintSlot[]);
       return hydrateProxySlotImageUrls(withOverrides);
     },
-    [applyVariantOverrides]
+    [applyVariantOverrides, pokemonPtBrEnabled]
   );
 
   const commitPreviewSlots = useCallback((resolved: ProxyPrintSlot[], requestId: number) => {
@@ -648,6 +651,17 @@ export function ProxyPrintPanel() {
               className="rounded border-input"
             />
             {t("proxyPrint.autoPreview")}
+          </label>
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/10 px-3 py-2 text-sm">
+            <span>{t("proxyPrint.pokemonPtBr")}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={pokemonPtBrEnabled}
+              onChange={(e) => setPokemonPtBrEnabled(e.target.checked)}
+              className="h-4 w-4 accent-primary"
+            />
           </label>
 
           <p className="text-xs text-muted-foreground">{preview}</p>

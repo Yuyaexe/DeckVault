@@ -44,6 +44,8 @@ import {
 
 } from "@/features/import/services/backup-import";
 
+import { applyBackupLayout, collectBackupLayout } from "@/features/import/services/backup-layout";
+
 import { useDemoStore } from "@/lib/demo/store";
 
 import { useDataUiStore } from "@/lib/data/ui-store";
@@ -210,6 +212,8 @@ export default function SettingsPage() {
 
         ...animeFields,
 
+        layout: collectBackupLayout(),
+
       });
 
       downloadBackup(backup);
@@ -277,6 +281,7 @@ export default function SettingsPage() {
       }
 
       useDemoStore.getState().restoreFromBackup(backup);
+      applyBackupLayout(backup.layout);
       toast.success(
         t("settings.restoreSuccessLocal", {
           cards: backup.ownedCards.length,

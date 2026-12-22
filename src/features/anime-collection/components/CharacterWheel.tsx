@@ -34,112 +34,49 @@ export function CharacterWheel({
   const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
+  const [fitsInView, setFitsInView] = useState(true);
   const [hoverTargetId, setHoverTargetId] = useState<string | null>(null);
 
   const isDragging = draggedCardIds.length > 0;
 
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
-    if (!scroller) return;
+    const row = rowRef.current;
+    if (!scroller || !row) return;
 
-    let allowAutoCenter = true;
-    let ignoreProgrammaticScroll = false;
-    let scrollFrame = 0;
-    let stabilizationFrame = 0;
-    let releaseProgrammaticScrollFrame = 0;
+    const measure = () => {
+      // Compare natural row width (no artificial padding) to the viewport.
+      const contentWidth = row.scrollWidth;
+      const nextFits = contentWidth <= scroller.clientWidth + 1;
+      setFitsInView(nextFits);
 
-    const updateEdgePadding = () => {
-      const row = rowRef.current;
-      if (!row) return;
-      const items = row.querySelectorAll<HTMLElement>('[role="listitem"]');
-      const first = items.item(0);
-      const last = items.item(items.length - 1);
-      if (!first || !last) return;
+      if (nextFits) {
+        scroller.scrollLeft = 0;
+        return;
+      }
 
-      row.style.paddingLeft = `${Math.max(0, scroller.clientWidth / 2 - first.offsetWidth / 2)}px`;
-      row.style.paddingRight = `${Math.max(0, scroller.clientWidth / 2 - last.offsetWidth / 2)}px`;
-    };
-
-    const centerActive = () => {
-      if (!allowAutoCenter) return;
-      const active = scroller
+      const active = row
         .querySelector<HTMLElement>('[aria-current="true"]')
         ?.closest<HTMLElement>('[role="listitem"]');
       if (!active) return;
+
       const scrollerRect = scroller.getBoundingClientRect();
       const activeRect = active.getBoundingClientRect();
-      const activeCenterInContent =
+      const activeCenter =
         scroller.scrollLeft +
         (activeRect.left - scrollerRect.left) +
         activeRect.width / 2;
-      const left = activeCenterInContent - scroller.clientWidth / 2;
+      const nextLeft = activeCenter - scroller.clientWidth / 2;
       const maxScrollLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-      const nextLeft = Math.min(maxScrollLeft, Math.max(0, left));
-
-      if (Math.abs(scroller.scrollLeft - nextLeft) < 0.5) return;
-
-      ignoreProgrammaticScroll = true;
-      scroller.scrollTo({
-        left: nextLeft,
-        behavior: "auto",
-      });
-      cancelAnimationFrame(releaseProgrammaticScrollFrame);
-      releaseProgrammaticScrollFrame = requestAnimationFrame(() => {
-        ignoreProgrammaticScroll = false;
-      });
+      scroller.scrollLeft = Math.min(maxScrollLeft, Math.max(0, nextLeft));
     };
 
-    const stopAutoCenter = () => {
-      allowAutoCenter = false;
-      cancelAnimationFrame(scrollFrame);
-      cancelAnimationFrame(stabilizationFrame);
-    };
-
-    const handleScroll = () => {
-      if (!allowAutoCenter || ignoreProgrammaticScroll) return;
-      cancelAnimationFrame(scrollFrame);
-      scrollFrame = requestAnimationFrame(centerActive);
-    };
-
-    const stabilizationStartedAt = performance.now();
-    const stabilize = () => {
-      if (!allowAutoCenter) return;
-      updateEdgePadding();
-      centerActive();
-      if (performance.now() - stabilizationStartedAt < 1_200) {
-        stabilizationFrame = requestAnimationFrame(stabilize);
-      }
-    };
-    updateEdgePadding();
-    stabilizationFrame = requestAnimationFrame(stabilize);
-    const resizeObserver = new ResizeObserver(() => {
-      updateEdgePadding();
-      centerActive();
-    });
+    measure();
+    const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(scroller);
-    const edgeItems = rowRef.current?.querySelectorAll<HTMLElement>('[role="listitem"]');
-    const firstItem = edgeItems?.item(0);
-    const lastItem = edgeItems?.item((edgeItems?.length ?? 1) - 1);
-    if (firstItem) resizeObserver.observe(firstItem);
-    if (lastItem && lastItem !== firstItem) resizeObserver.observe(lastItem);
+    resizeObserver.observe(row);
 
-    scroller.addEventListener("scroll", handleScroll, { passive: true });
-    scroller.addEventListener("wheel", stopAutoCenter, { passive: true });
-    scroller.addEventListener("pointerdown", stopAutoCenter, { passive: true });
-    scroller.addEventListener("touchstart", stopAutoCenter, { passive: true });
-    scroller.addEventListener("keydown", stopAutoCenter);
-
-    return () => {
-      cancelAnimationFrame(releaseProgrammaticScrollFrame);
-      cancelAnimationFrame(scrollFrame);
-      cancelAnimationFrame(stabilizationFrame);
-      resizeObserver.disconnect();
-      scroller.removeEventListener("scroll", handleScroll);
-      scroller.removeEventListener("wheel", stopAutoCenter);
-      scroller.removeEventListener("pointerdown", stopAutoCenter);
-      scroller.removeEventListener("touchstart", stopAutoCenter);
-      scroller.removeEventListener("keydown", stopAutoCenter);
-    };
+    return () => resizeObserver.disconnect();
   }, [activeCharacterId, characters.length]);
 
   useEffect(() => {
@@ -153,9 +90,18 @@ export function CharacterWheel({
       ref={scrollRef}
       role="list"
       aria-label={t("anime.switchCharacter")}
-      className="character-wheel-scroll mx-auto mb-6 w-full max-w-5xl overflow-x-auto pb-2"
+      className={cn(
+        "character-wheel-scroll mx-auto mb-6 w-full max-w-5xl pb-2",
+        fitsInView ? "overflow-x-hidden" : "overflow-x-auto"
+      )}
     >
-      <div ref={rowRef} className="flex w-max min-w-full items-end justify-start gap-4">
+      <div
+        ref={rowRef}
+        className={cn(
+          "flex w-max items-end gap-4",
+          fitsInView ? "mx-auto" : "min-w-full justify-start"
+        )}
+      >
         {characters.map((character, index) => {
           const selected = character.id === activeCharacterId;
           const canDrop =

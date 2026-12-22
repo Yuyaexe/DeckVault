@@ -7,6 +7,30 @@ const STORE_NAME = "key-value";
 let dbPromise: Promise<IDBDatabase> | null = null;
 const memoryFallback = new Map<string, string>();
 
+/** Keys whose latest value is only in memory because writing it to disk failed. */
+const unsavedKeys = new Set<string>();
+const saveFailureListeners = new Set<() => void>();
+
+function setUnsaved(key: string, unsaved: boolean): void {
+  const before = unsavedKeys.size;
+  if (unsaved) unsavedKeys.add(key);
+  else unsavedKeys.delete(key);
+  if ((before > 0) !== (unsavedKeys.size > 0)) {
+    for (const listener of saveFailureListeners) listener();
+  }
+}
+
+/** True while any change failed to reach IndexedDB and lives only in memory. */
+export function hasUnsavedLocalChanges(): boolean {
+  return unsavedKeys.size > 0;
+}
+
+/** Notifies when hasUnsavedLocalChanges() flips. Returns the unsubscribe function. */
+export function subscribeToSaveFailures(listener: () => void): () => void {
+  saveFailureListeners.add(listener);
+  return () => saveFailureListeners.delete(listener);
+}
+
 function openDb(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") {
     return Promise.reject(new Error("IndexedDB unavailable"));
@@ -69,9 +93,12 @@ async function writeIndexedDbValue(key: string, value: string): Promise<boolean>
     tx.objectStore(STORE_NAME).put(value, key);
     await transactionDone(tx);
     memoryFallback.delete(key);
+    setUnsaved(key, false);
     return true;
-  } catch {
+  } catch (error) {
     memoryFallback.set(key, value);
+    setUnsaved(key, true);
+    console.error(`DeckVault could not save "${key}" to IndexedDB`, error);
     return false;
   }
 }
@@ -86,6 +113,7 @@ async function removeIndexedDbValue(key: string): Promise<void> {
     // Keep the runtime usable even when persistent storage is unavailable.
   } finally {
     memoryFallback.delete(key);
+    setUnsaved(key, false);
   }
 }
 

@@ -1,10 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 const API = "https://api.pokemontcg.io/v2";
-const TCGDEX_API = "https://api.tcgdex.net/v2/en";
 
-async function tcgdexSetsResponse() {
-  const fallback = await fetch(`${TCGDEX_API}/sets`, {
+function tcgdexSetsUrl(locale: "en" | "pt"): string {
+  return locale === "pt"
+    ? "https://api.tcgdex.net/v2/pt/sets"
+    : "https://api.tcgdex.net/v2/en/sets";
+}
+
+async function tcgdexSetsResponse(locale: "en" | "pt" = "en") {
+  const fallback = await fetch(tcgdexSetsUrl(locale), {
     next: { revalidate: 3600 },
   });
   if (!fallback.ok) {
@@ -25,10 +30,19 @@ async function tcgdexSetsResponse() {
   });
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const locale = request.nextUrl.searchParams.get("locale") === "pt" ? "pt" : "en";
+  if (locale === "pt") {
+    try {
+      return await tcgdexSetsResponse("pt");
+    } catch {
+      return NextResponse.json({ sets: [] }, { status: 502 });
+    }
+  }
+
   const headers: HeadersInit = {
     Accept: "application/json",
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DeckVault/0.2.19",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DeckVault/0.2.24",
   };
   const key = process.env.POKEMON_TCG_API_KEY;
   if (key) headers["X-Api-Key"] = key;
@@ -39,7 +53,7 @@ export async function GET() {
       next: { revalidate: 3600 },
     });
     if (!response.ok) {
-      return tcgdexSetsResponse();
+      return tcgdexSetsResponse("en");
     }
     const data = (await response.json()) as {
       data?: Array<{ id: string; name: string; series?: string; printedTotal?: number }>;
@@ -54,7 +68,7 @@ export async function GET() {
     });
   } catch {
     try {
-      return await tcgdexSetsResponse();
+      return await tcgdexSetsResponse("en");
     } catch {
       return NextResponse.json({ sets: [] }, { status: 502 });
     }

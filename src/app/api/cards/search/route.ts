@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
     if (game === "pokemon") {
       const result = await searchPokemonPage(query, {
         setId, number, page: Number(searchParams.get("page") ?? 1),
-        order: searchParams.get("order") ?? "newest", signal: request.signal,
+        order: searchParams.get("order") ?? "newest", locale, signal: request.signal,
       });
       return NextResponse.json({ ...result, results: serializeSearchResultsForResponse(result.results) });
     }
