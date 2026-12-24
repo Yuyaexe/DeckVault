@@ -1,6 +1,6 @@
 {
   "name": "deckvault",
-  "version": "0.2.25",
+  "version": "0.2.27",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -13,6 +13,7 @@
     "test:purchases": "node --import tsx --test scripts/test-purchases.ts",
     "test:decklist-export": "node --import tsx --test scripts/test-decklist-export.ts",
     "test:quick-search": "node --import tsx --test scripts/test-quick-search.ts",
+    "test:wishlist-page": "node --import tsx --test scripts/test-wishlist-page.ts",
     "test:ygo-images": "node scripts/test-yugioh-passcodes.mjs",
     "test:performance-optimizations": "node --import tsx --test scripts/test-performance-optimizations.ts",
     "benchmark:performance": "tsx scripts/benchmark-performance.ts",

@@ -2,7 +2,7 @@
 
 ## Versão local
 
-- Versão: `0.2.25`.
+- Versão: `0.2.27`.
 - Uso principal: programa Windows.
 - Uso secundário: navegador local.
 - Armazenamento principal: IndexedDB local.
@@ -39,7 +39,6 @@
 - A janela de erro ao iniciar mostra só a mensagem legível; o stack trace fica em `deckvault-startup.log`.
 - Validado: `npx tsc --noEmit`, ESLint dos arquivos alterados, `test:purchases`, `test:performance-optimizations` e um teste de ida e volta do backup.
 - Validado no Electron com perfil de teste separado (`--user-data-dir`): porta ocupada, instância única, restaurar e exportar backup com binder, fechar e reabrir, e faixa de falha de gravação (IndexedDB bloqueado via depuração remota).
-- Pendente: instalar a 0.2.25 por cima da 0.2.24 e conferir que o perfil de dados real foi preservado.
 
 ## Busca rápida (Ctrl+K) (desde 0.2.25)
 
@@ -48,6 +47,16 @@
 - Lógica em `src/lib/search/quick-search.ts`, testada por `npm run test:quick-search`.
 - O diálogo de detalhes da carta agora foca o próprio painel ao abrir, e não o botão "Remover da coleção". Antes, um Enter repetido podia acionar o pedido de exclusão.
 - Validado no Electron com perfil de teste: Ctrl+K, botão da barra lateral, Enter segurado por 1 s, abrir carta, coleção e página. A navegação da Anime foi coberta só pelo teste automático.
+
+## Página da wishlist (GitHub Pages) (desde 0.2.26)
+
+- Exportar > **Criar página** gera um HTML único com fotos, busca e filtros, das coleções TCG e da Anime Collection. Pode ser salvo como arquivo ou publicado em um repositório público do GitHub do usuário.
+- HTML em `src/features/wishlist/services/wishlist-page.ts`; publicação em `electron/wishlist-pages.cjs`. O marcador da página existe nos dois arquivos e precisa ser igual.
+- O token fica em `wishlist-pages.json` no perfil do programa, criptografado com `safeStorage`. Não vai para o IndexedDB, para o backup JSON nem para a interface.
+- Uma página existente que não foi criada pelo DeckVault nunca é sobrescrita.
+- Validado: `npm run test:wishlist-page`, TypeScript, ESLint, build e Electron com perfil de teste e GitHub simulado (conectar, token recusado, publicar, entrar no ar, tirar do ar). Página conferida no navegador com 1.683 cartas, em tamanho desktop e celular.
+- Publicado com uma conta real do GitHub em 2026-12-24.
+- O endereço do GitHub Pages diferencia maiúsculas no nome do repositório. Desde a 0.2.27, o programa usa sempre o nome exato informado pelo GitHub.
 
 ## Última validação registrada da main
 
@@ -58,17 +67,18 @@
 - `npm run build` — aprovado.
 - `npm run desktop:dev` — aprovado com Electron 44.4.5.
 - `npm audit` — 0 vulnerabilidades.
-- Último aplicativo instalado validado: 0.2.24, preservando o mesmo perfil de dados.
+- Último aplicativo instalado validado: 0.2.27 em 2026-12-24, instalada por cima da 0.2.26. O perfil real ficou idêntico ao backup feito antes, e o programa instalado leu todos os dados em uma cópia.
 - `npm run desktop:build` — aprovado (instalador 0.2.24; listas do Limitless/PTCGL em inglês agora resolvem para imagens PT-BR via ID da TCGdex).
 - Instalador 0.2.25 gerado com `electron-builder --publish never`, já com a busca Ctrl+K; o executável empacotado abriu com perfil de teste, reportou a versão 0.2.25 e a busca encontrou as cartas de teste. `test-windows-installer-config` — aprovado.
+- Instalador 0.2.26 gerado com `electron-builder --publish never`, com a página da wishlist; o executável empacotado abriu com perfil de teste, reportou 0.2.26, gerou o HTML e recebeu do GitHub real a recusa de um token inválido.
 
 ## Instalador
 
-O último instalador gerado fica em `releases/build/DeckVault-Setup-0.2.25.exe`.
+O último instalador gerado fica em `releases/build/DeckVault-Setup-0.2.27.exe`.
 
-SHA-256: `D88F5DBA4E23290239FFE80EEB0C4F8C525DF591AB21200A65EFEFD3F81F8786`.
+SHA-256: `A1A76F5806F7BE95EF80D860397C12B991807EEFADF76CC7285E4F3C5B38934B`.
 
-O instalador anterior (0.2.24, SHA-256 `2D60E4E6E929A08B27A88FCAA753ACFFC42C83EA355BADF84BA12A773BF22956`) foi guardado em `releases/anteriores/0.2.24/`, porque `npm run desktop:clean` apaga `releases/build`.
+Os instaladores anteriores foram guardados em `releases/anteriores/0.2.26/` (SHA-256 `2A8754808FDCB69CA74F9CA096FF2D41A8AF78F16188CCBF8AF3A952205DF207`), `releases/anteriores/0.2.25/` (SHA-256 `D88F5DBA4E23290239FFE80EEB0C4F8C525DF591AB21200A65EFEFD3F81F8786`) e `releases/anteriores/0.2.24/` (SHA-256 `2D60E4E6E929A08B27A88FCAA753ACFFC42C83EA355BADF84BA12A773BF22956`), porque `npm run desktop:clean` apaga `releases/build`.
 
 O instalador ainda não possui assinatura digital com certificado de publicação.
 

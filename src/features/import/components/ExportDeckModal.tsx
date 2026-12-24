@@ -6,7 +6,7 @@ import { PURCHASED_CARDS_QUERY_KEY } from "@/hooks/usePurchasedCardMatch";
 import { fetchPurchasedCards } from "@/lib/purchases/fetch";
 import { hasCompletePurchaseCoverage } from "@/lib/purchases/types";
 import { buildPurchasedCardIndex, isCardPurchased } from "@/lib/purchases/match";
-import { Copy, Download } from "lucide-react";
+import { Copy, Download, Globe } from "lucide-react";
 import { Modal } from "@/components/shared/Modal";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,6 +19,7 @@ import {
   getAvailableExportFormats,
   type DeckExportFormat,
 } from "@/features/import/services/decklist-export";
+import { WishlistPageModal } from "@/features/wishlist/components/WishlistPageModal";
 import type { DemoOwnedCard } from "@/lib/demo/types";
 import { useT } from "@/lib/i18n/context";
 import { toast } from "sonner";
@@ -42,6 +43,7 @@ export function ExportDeckModal({
 }: ExportDeckModalProps) {
   const t = useT();
   const unpurchasedOnlyId = useId();
+  const [wishlistCards, setWishlistCards] = useState<DemoOwnedCard[] | null>(null);
   const [unpurchasedOnly, setUnpurchasedOnly] = useState(false);
   const purchases = useQuery({
     queryKey: PURCHASED_CARDS_QUERY_KEY,
@@ -131,6 +133,16 @@ export function ExportDeckModal({
     return "";
   }, [format, gameSlug, t]);
 
+  if (wishlistCards) {
+    return (
+      <WishlistPageModal
+        cards={wishlistCards}
+        collectionName={collectionName}
+        onClose={() => setWishlistCards(null)}
+      />
+    );
+  }
+
   return (
     <Modal
       open={open}
@@ -209,6 +221,22 @@ export function ExportDeckModal({
             {previewContent}
           </pre>
         )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
+          <p className="text-sm text-muted-foreground">{t("wishlist.openHint")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!canExport}
+            onClick={() => {
+              setWishlistCards(exportCards);
+              onOpenChange(false);
+            }}
+          >
+            <Globe className="mr-2 h-4 w-4" />
+            {t("wishlist.open")}
+          </Button>
+        </div>
       </div>
     </Modal>
   );

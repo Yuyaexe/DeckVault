@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } = require("electron");
 let autoUpdater = null;
 try {
   ({ autoUpdater } = require("electron-updater"));
@@ -17,6 +17,7 @@ const {
   saveCardTraderToken,
   removeCardTraderToken,
 } = require("./cardtrader-config.cjs");
+const { registerWishlistPages } = require("./wishlist-pages.cjs");
 
 // The collection lives in IndexedDB for the origin http://127.0.0.1:3000.
 // Changing the port would show an empty collection, so it stays fixed.
@@ -24,6 +25,7 @@ const PORT = 3000;
 const APP_ORIGIN = `http://127.0.0.1:${PORT}`;
 const startupLog = path.join(app.getPath("temp"), "deckvault-startup.log");
 process.env.DECKVAULT_DESKTOP = "1";
+registerWishlistPages({ app, ipcMain, safeStorage, appOrigin: APP_ORIGIN });
 
 // A second copy would try to start another server on the same port: focus the open one instead.
 const hasInstanceLock = app.requestSingleInstanceLock();

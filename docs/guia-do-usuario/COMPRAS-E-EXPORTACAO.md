@@ -20,4 +20,6 @@ Abra **Configurações** e procure as opções de cartas compradas. Você pode a
 4. Se desejar, marque **Exportar apenas não compradas**.
 5. Clique em baixar.
 
+Para mandar a lista a outras pessoas como uma página com busca, veja [Publicar a wishlist](PUBLICAR-WISHLIST.md).
+
 Use TXT ou CSV para listas gerais. YDK e YDKE são destinados a cartas Yu-Gi-Oh com passcodes válidos.

@@ -11,6 +11,7 @@ import { HardDriveDownload, HardDriveUpload, Loader2, RefreshCw } from "lucide-r
 import { PageHeader } from "@/components/shared/PageHeader";
 import { LocalUpdateSettings } from "@/components/shared/LocalUpdateSettings";
 import { PurchasedOverlaySettings } from "@/components/shared/PurchasedOverlaySettings";
+import { WishlistPagesSettings } from "@/features/wishlist/components/WishlistPagesSettings";
 
 import { LoadingOverlay } from "@/components/shared/LoadingOverlay";
 
@@ -520,6 +521,8 @@ export default function SettingsPage() {
               </div>
             </section>
           )}
+
+          <WishlistPagesSettings />
 
           <Button
 
