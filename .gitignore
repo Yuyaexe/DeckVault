@@ -13,6 +13,7 @@ out/
 releases/
 
 # Local
+/dados-locais/
 .DS_Store
 .env.local
 .env.development.local
