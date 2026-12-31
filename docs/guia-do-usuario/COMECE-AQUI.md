@@ -2,12 +2,15 @@
 
 ## Abrir o DeckVault no Windows
 
-1. Abra a pasta `releases/0.2.11`.
-2. Execute `DeckVault-Setup-0.2.11.exe`.
-3. Conclua a instalação.
-4. Abra **DeckVault** pelo menu Iniciar ou pelo atalho criado.
+1. Abra a [página da versão mais recente](https://github.com/Yuyaexe/DeckVault/releases/latest).
+2. Em *Assets*, baixe o arquivo `DeckVault-Setup-….exe`.
+3. Se o DeckVault estiver aberto, feche.
+4. Abra o arquivo baixado e conclua a instalação.
+5. Abra **DeckVault** pelo menu Iniciar ou pelo atalho criado.
 
-Se o Windows mostrar um aviso, confirme apenas se o nome do arquivo é `DeckVault-Setup-0.2.11.exe` e se ele veio desta pasta do projeto.
+O instalador não tem assinatura digital, então o Windows pode mostrar um aviso. Se você baixou o arquivo dessa página, clique em **Mais informações** e em **Executar assim mesmo**.
+
+Depois de instalado, o programa procura versões novas sozinho ao abrir.
 
 ## Abrir no navegador local
 
@@ -24,5 +27,3 @@ Se o Windows mostrar um aviso, confirme apenas se o nome do arquivo é `DeckVaul
 4. Baixe um backup.
 
 O programa salva localmente. Faça backups com frequência.
-
-
