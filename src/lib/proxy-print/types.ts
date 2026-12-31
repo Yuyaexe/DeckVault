@@ -89,7 +89,6 @@ export const DEFAULT_CARD_SIZE_FOR_GAME: Record<ProxyGame, CardSizePreset> = {
   riftbound: "bandai",
 };
 
-export const DEFAULT_PDF_DPI = 300;
 export const CARDS_PER_PAGE = 9;
 export const PDF_COLS = 3;
 export const PDF_ROWS = 3;

@@ -14,6 +14,11 @@ import { Label } from "@/components/ui/label";
 import { detectGameFromText } from "@/lib/proxy-print/detect-game";
 import { buildProxyPdf, previewLayoutText } from "@/lib/proxy-print/build-pdf";
 import {
+  GUIDE_STYLES,
+  GUIDE_WIDTH_MM,
+} from "@/lib/proxy-print/print-layout";
+import { UPSCALE_METHODS } from "@/lib/proxy-print/upscale";
+import {
   deckLineClearVariantImage,
   deckLineWithVariantImage,
   hasMixedGameSections,
@@ -28,7 +33,6 @@ import {
 import { isUserUploadedCustomImage } from "@/lib/proxy-print/preview-image";
 import {
   DEFAULT_CARD_SIZE_FOR_GAME,
-  DEFAULT_PDF_DPI,
   GAME_LABELS,
   SLOTS_PER_SPREAD,
   type CardSizePreset,
@@ -81,6 +85,10 @@ export function ProxyPrintPanel() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [cardSize, setCardSize] = useState<CardSizePreset>("yugioh");
   const [cardsGlued, setCardsGlued] = useState(true);
+  const upscale = useDataUiStore((s) => s.proxyUpscale);
+  const setUpscale = useDataUiStore((s) => s.setProxyUpscale);
+  const guides = useDataUiStore((s) => s.proxyGuides);
+  const setGuides = useDataUiStore((s) => s.setProxyGuides);
   const [autoPreview, setAutoPreview] = useState(true);
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState(0);
@@ -406,8 +414,9 @@ export function ProxyPrintPanel() {
       const blob = await buildProxyPdf({
         imageUrls,
         cardSize,
-        dpi: DEFAULT_PDF_DPI,
         cardsGlued,
+        upscale,
+        guides,
         signal: abortRef.current.signal,
         onProgress: ({ current, total }) => {
           setProgress(current);
@@ -655,6 +664,77 @@ export function ProxyPrintPanel() {
             </div>
           </div>
 
+          <div className="space-y-2">
+            <Label>{t("proxyPrint.upscale")}</Label>
+            <div className="flex flex-wrap gap-2">
+              {UPSCALE_METHODS.map((method) => (
+                <Button
+                  key={method}
+                  type="button"
+                  variant={upscale === method ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={upscale === method}
+                  onClick={() => setUpscale(method)}
+                >
+                  {t(`proxyPrint.upscale.${method}`)}
+                </Button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("proxyPrint.upscaleHint")}</p>
+          </div>
+
+          <div className="space-y-2">
+            <Label>{t("proxyPrint.guides")}</Label>
+            <div className="flex flex-wrap gap-2">
+              {GUIDE_STYLES.map((option) => (
+                <Button
+                  key={option}
+                  type="button"
+                  variant={guides.style === option ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={guides.style === option}
+                  onClick={() => setGuides({ style: option })}
+                >
+                  {t(`proxyPrint.guides.${option}`)}
+                </Button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{t(`proxyPrint.guidesHint.${guides.style}`)}</p>
+            {guides.style !== "none" && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+                <label className="flex items-center gap-2">
+                  {t("proxyPrint.guides.color")}
+                  <input
+                    type="color"
+                    value={guides.color}
+                    onChange={(e) => setGuides({ color: e.target.value })}
+                    className="h-7 w-10 cursor-pointer rounded border border-input bg-transparent"
+                  />
+                </label>
+                <label className="flex items-center gap-2">
+                  {t("proxyPrint.guides.width")}
+                  <input
+                    type="range"
+                    {...GUIDE_WIDTH_MM}
+                    value={guides.widthMm}
+                    onChange={(e) => setGuides({ widthMm: Number(e.target.value) })}
+                    className="w-24 accent-primary"
+                  />
+                  {guides.widthMm} mm
+                </label>
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={guides.dashed}
+                    onChange={(e) => setGuides({ dashed: e.target.checked })}
+                    className="rounded border-input"
+                  />
+                  {t("proxyPrint.guides.dashed")}
+                </label>
+              </div>
+            )}
+          </div>
+
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -720,6 +800,8 @@ export function ProxyPrintPanel() {
               ) : null}
               <ProxyBinderPreview
                 slots={slots}
+                cardSize={cardSize}
+                cardsGlued={cardsGlued}
                 spreadIndex={spreadIndex}
                 onSpreadChange={setSpreadIndex}
                 onSlotUpdate={handleSlotUpdate}

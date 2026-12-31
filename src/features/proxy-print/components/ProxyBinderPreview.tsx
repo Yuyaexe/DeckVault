@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Eye, ImagePlus, Layers } from "lucide-react";
+import { ChevronLeft, ChevronRight, Layers, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardInspectDialog } from "@/components/shared/CardInspectDialog";
 import {
@@ -19,9 +19,16 @@ import { isInlineImageUrl, previewImageSrc, resolvePreviewImageSrc } from "@/lib
 import {
   CARDS_PER_PAGE,
   SLOTS_PER_SPREAD,
+  type CardSizePreset,
   type ProxyCardVariant,
   type ProxyPrintSlot,
 } from "@/lib/proxy-print/types";
+import { ProxySheetPreview, SHEET_ZOOMS } from "@/features/proxy-print/components/ProxySheetPreview";
+import {
+  ProxySlotControls,
+  type SlotHandlers,
+} from "@/features/proxy-print/components/ProxySlotControls";
+import { useDataUiStore } from "@/lib/data/ui-store";
 import { useT } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 import { isTrustedImageUrl } from "@/lib/cache/trusted-image-hosts";
@@ -42,6 +49,8 @@ export type SlotUpdate = {
 
 interface ProxyBinderPreviewProps {
   slots: ProxyPrintSlot[];
+  cardSize: CardSizePreset;
+  cardsGlued: boolean;
   spreadIndex: number;
   onSpreadChange: (index: number) => void;
   onSlotUpdate?: (slotId: string, update: SlotUpdate, sourceQuery: string | null) => void;
@@ -188,19 +197,8 @@ const BinderThumb = memo(function BinderThumb({
 
 const BinderSlot = memo(function BinderSlot({
   slot,
-  onEdit,
-  onCycle,
-  onPreview,
-}: {
-  slot: ProxyPrintSlot;
-  onEdit: () => void;
-  onCycle: () => void;
-  onPreview: () => void;
-}) {
-  const t = useT();
-  const hasVariants = slot.variants.length > 1;
-  const opensPicker = slot.game === "pokemon" || (slot.game === "onepiece" && hasVariants);
-
+  ...handlers
+}: { slot: ProxyPrintSlot } & SlotHandlers) {
   return (
     <div className="group flex min-h-0 flex-col gap-0.5">
       <div
@@ -209,49 +207,14 @@ const BinderSlot = memo(function BinderSlot({
           "dark:bg-stone-950/40 dark:ring-stone-100/10"
         )}
       >
-        <button
-          type="button"
-          className="absolute inset-0 z-0 cursor-pointer"
-          onClick={opensPicker ? onEdit : onCycle}
-          aria-label={opensPicker ? t("proxyPrint.choosePrint") : hasVariants ? t("proxyPrint.cycleVariant") : slot.name}
-          title={slot.setLine ?? slot.name}
-        />
         <BinderThumb src={slot.imageUrl} alt={slot.name} />
-        {hasVariants ? (
+        <ProxySlotControls slot={slot} {...handlers} />
+        {slot.variants.length > 1 ? (
           <span className="pointer-events-none absolute bottom-0.5 right-0.5 flex items-center gap-0.5 rounded bg-black/70 px-1 py-0.5 text-[9px] font-medium tabular-nums text-white">
             <Layers className="h-2.5 w-2.5" aria-hidden />
             {slot.variants.length}
           </span>
         ) : null}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-end gap-0.5 p-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            className="pointer-events-auto h-5 w-5 shrink-0"
-            onClick={(e) => {
-              e.stopPropagation();
-              onPreview();
-            }}
-            aria-label={`Preview ${slot.name}`}
-            title={`Preview ${slot.name}`}
-          >
-            <Eye className="h-3 w-3" />
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            className="pointer-events-auto h-5 w-5 shrink-0"
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit();
-            }}
-            aria-label={t("proxyPrint.customImage")}
-          >
-            <ImagePlus className="h-3 w-3" />
-          </Button>
-        </div>
       </div>
 
       <div
@@ -278,16 +241,11 @@ const BinderSlot = memo(function BinderSlot({
 function BinderPage({
   pageSlots,
   side,
-  onSlotEdit,
-  onSlotCycle,
-  onSlotPreview,
+  ...handlers
 }: {
   pageSlots: (ProxyPrintSlot | null)[];
   side: "left" | "right";
-  onSlotEdit: (slot: ProxyPrintSlot) => void;
-  onSlotCycle: (slot: ProxyPrintSlot) => void;
-  onSlotPreview: (slot: ProxyPrintSlot) => void;
-}) {
+} & SlotHandlers) {
   return (
     <div
       className={cn(
@@ -313,9 +271,7 @@ function BinderPage({
             <BinderSlot
               key={slot.slotId}
               slot={slot}
-              onEdit={() => onSlotEdit(slot)}
-              onCycle={() => onSlotCycle(slot)}
-              onPreview={() => onSlotPreview(slot)}
+              {...handlers}
             />
           );
         })}
@@ -325,13 +281,22 @@ function BinderPage({
 }
 
 export const ProxyBinderPreview = memo(function ProxyBinderPreview({
-  slots,
-  spreadIndex,
+  slots: allSlots,
+  cardSize,
+  cardsGlued,
+  spreadIndex: requestedSpread,
   onSpreadChange,
   onSlotUpdate,
 }: ProxyBinderPreviewProps) {
   const t = useT();
   const { profile } = useAppData();
+  const view = useDataUiStore((s) => s.proxyPreviewView);
+  const setView = useDataUiStore((s) => s.setProxyPreviewView);
+  const guides = useDataUiStore((s) => s.proxyGuides);
+  const upscale = useDataUiStore((s) => s.proxyUpscale);
+  const [zoomStep, setZoomStep] = useState(0);
+  // The PDF skips cards without an image, which moves the next ones up.
+  const slots = view === "sheet" ? allSlots.filter((slot) => slot.imageUrl) : allSlots;
   const [editSlotId, setEditSlotId] = useState<string | null>(null);
   const [previewSlotId, setPreviewSlotId] = useState<string | null>(null);
   const [urlDraft, setUrlDraft] = useState("");
@@ -366,6 +331,7 @@ export const ProxyBinderPreview = memo(function ProxyBinderPreview({
     editSlot?.name;
 
   const totalSpreads = Math.max(1, Math.ceil(slots.length / SLOTS_PER_SPREAD));
+  const spreadIndex = Math.min(requestedSpread, totalSpreads - 1);
   const spreadStart = spreadIndex * SLOTS_PER_SPREAD;
   const spreadSlots = slots.slice(spreadStart, spreadStart + SLOTS_PER_SPREAD);
 
@@ -453,37 +419,84 @@ export const ProxyBinderPreview = memo(function ProxyBinderPreview({
     [emitSlotUpdate, onSlotUpdate]
   );
 
+  const slotHandlers: SlotHandlers = {
+    onSlotEdit: openEdit,
+    onSlotCycle: handleSlotCycle,
+    onSlotPreview: (slot) => setPreviewSlotId(slot.slotId),
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
-        <span className="font-medium text-foreground/80">{t("proxyPrint.binderPreview")}</span>
+        <div className="flex items-center gap-1">
+          {(["sheet", "binder"] as const).map((option) => (
+            <Button
+              key={option}
+              type="button"
+              variant={view === option ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2 text-xs"
+              aria-pressed={view === option}
+              onClick={() => setView(option)}
+            >
+              {t(`proxyPrint.view.${option}`)}
+            </Button>
+          ))}
+          {view === "sheet" &&
+            ([
+              [ZoomOut, "proxyPrint.zoomOut", -1],
+              [ZoomIn, "proxyPrint.zoomIn", 1],
+            ] as const).map(([Icon, label, step]) => (
+              <Button
+                key={label}
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                disabled={SHEET_ZOOMS[zoomStep + step] === undefined}
+                aria-label={t(label)}
+                title={t(label)}
+                onClick={() => setZoomStep(zoomStep + step)}
+              >
+                <Icon className="h-4 w-4" />
+              </Button>
+            ))}
+        </div>
         <span className="tabular-nums">
           {t("proxyPrint.spreadCount", { onSpread, total: slots.length })}
         </span>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col justify-center">
-        <div className="flex h-full min-h-[360px] w-full flex-col rounded-xl shadow-2xl ring-1 ring-black/20 md:min-h-0 md:flex-row md:rounded-2xl">
-          <BinderPage
-            pageSlots={leftPage}
-            side="left"
-            onSlotEdit={openEdit}
-            onSlotCycle={handleSlotCycle}
-            onSlotPreview={(slot) => setPreviewSlotId(slot.slotId)}
-          />
-          <div
-            className="relative h-2 w-full shrink-0 bg-gradient-to-r from-amber-950 via-amber-900 to-amber-950 md:h-auto md:w-3 md:bg-gradient-to-b lg:w-4"
-            aria-hidden
-          />
-          <BinderPage
-            pageSlots={rightPage}
-            side="right"
-            onSlotEdit={openEdit}
-            onSlotCycle={handleSlotCycle}
-            onSlotPreview={(slot) => setPreviewSlotId(slot.slotId)}
-          />
+      {view === "sheet" ? (
+        <ProxySheetPreview
+          slots={spreadSlots}
+          cardSize={cardSize}
+          cardsGlued={cardsGlued}
+          guides={guides}
+          zoom={SHEET_ZOOMS[zoomStep]!}
+          upscale={upscale}
+          {...slotHandlers}
+        />
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col justify-center">
+          <div className="flex h-full min-h-[360px] w-full flex-col rounded-xl shadow-2xl ring-1 ring-black/20 md:min-h-0 md:flex-row md:rounded-2xl">
+            <BinderPage
+              pageSlots={leftPage}
+              side="left"
+              {...slotHandlers}
+            />
+            <div
+              className="relative h-2 w-full shrink-0 bg-gradient-to-r from-amber-950 via-amber-900 to-amber-950 md:h-auto md:w-3 md:bg-gradient-to-b lg:w-4"
+              aria-hidden
+            />
+            <BinderPage
+              pageSlots={rightPage}
+              side="right"
+              {...slotHandlers}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {totalSpreads > 1 && (
         <div className="mt-3 flex items-center justify-center gap-2">

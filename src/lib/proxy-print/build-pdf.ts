@@ -2,53 +2,10 @@ import { jsPDF } from "jspdf";
 import {
   CARDS_PER_PAGE,
   CARD_SIZE_PRESETS,
-  PDF_COLS,
-  PDF_ROWS,
   type CardSizePreset,
 } from "@/lib/proxy-print/types";
-
-const A4_W_MM = 210;
-const A4_H_MM = 297;
-const DEFAULT_MARGIN_MM = 12;
-const DEFAULT_GAP_MM = 1.2;
-
-function mmToPx(mm: number, dpi: number): number {
-  return Math.max(1, Math.round((mm * dpi) / 25.4));
-}
-
-function layoutCells(
-  dpi: number,
-  cardWmm: number,
-  cardHmm: number,
-  cardsGlued: boolean
-) {
-  const marginMm = cardsGlued ? 0 : DEFAULT_MARGIN_MM;
-  const gapMm = cardsGlued ? 0 : DEFAULT_GAP_MM;
-  const pageW = mmToPx(A4_W_MM, dpi);
-  const pageH = mmToPx(A4_H_MM, dpi);
-  const m = mmToPx(marginMm, dpi);
-  let g = gapMm <= 0 ? 0 : Math.max(1, mmToPx(gapMm, dpi));
-  let cw = mmToPx(cardWmm, dpi);
-  let ch = Math.max(1, Math.round((cw * cardHmm) / cardWmm));
-
-  let gridW = PDF_COLS * cw + (PDF_COLS - 1) * g;
-  let gridH = PDF_ROWS * ch + (PDF_ROWS - 1) * g;
-  const availW = pageW - 2 * m;
-  const availH = pageH - 2 * m;
-
-  if (gridW > availW || gridH > availH) {
-    const scale = Math.min(availW / gridW, availH / gridH);
-    cw = Math.max(1, Math.floor(cw * scale));
-    ch = Math.max(1, Math.round((cw * cardHmm) / cardWmm));
-    g = gapMm > 0 ? Math.max(1, Math.floor(g * scale)) : 0;
-    gridW = PDF_COLS * cw + (PDF_COLS - 1) * g;
-    gridH = PDF_ROWS * ch + (PDF_ROWS - 1) * g;
-  }
-
-  const offX = m + Math.max(0, Math.floor((availW - gridW) / 2));
-  const offY = m + Math.max(0, Math.floor((availH - gridH) / 2));
-  return { pageW, pageH, offX, offY, g, cw, ch };
-}
+import { guideLines, layoutCards, type CutGuides } from "@/lib/proxy-print/print-layout";
+import { upscaleImageDataUrl, type UpscaleMethod } from "@/lib/proxy-print/upscale";
 
 async function blobToDataUrl(blob: Blob): Promise<string | null> {
   return await new Promise((resolve) => {
@@ -59,7 +16,7 @@ async function blobToDataUrl(blob: Blob): Promise<string | null> {
   });
 }
 
-async function loadImageDataUrl(remote: string): Promise<string | null> {
+export async function loadImageDataUrl(remote: string): Promise<string | null> {
   try {
     const fetchUrl =
       remote.startsWith("blob:") ||
@@ -104,61 +61,64 @@ export interface BuildPdfProgress {
 export async function buildProxyPdf(options: {
   imageUrls: string[];
   cardSize: CardSizePreset;
-  dpi: number;
   cardsGlued: boolean;
+  upscale?: UpscaleMethod;
+  guides?: CutGuides;
   onProgress?: (p: BuildPdfProgress) => void;
   signal?: AbortSignal;
 }): Promise<Blob> {
-  const { imageUrls, cardSize, dpi, cardsGlued, onProgress, signal } = options;
-  const preset = CARD_SIZE_PRESETS[cardSize];
-  const { pageW, pageH, offX, offY, g, cw, ch } = layoutCells(
-    dpi,
-    preset.w,
-    preset.h,
-    cardsGlued
-  );
+  const { imageUrls, cardSize, cardsGlued, upscale = "none", guides } = options;
+  const { onProgress, signal } = options;
+  const card = CARD_SIZE_PRESETS[cardSize];
+  const boxes = layoutCards(card, cardsGlued);
 
-  const imageCache = new Map<number, string>();
-  const totalSteps = imageUrls.length;
-  let step = 0;
-
-  const getCellImage = async (index: number, label: string): Promise<string> => {
-    if (imageCache.has(index)) return imageCache.get(index)!;
-    const remote = imageUrls[index];
-    let dataUrl: string | null = null;
-    if (remote) {
-      dataUrl = await loadImageDataUrl(remote);
-    }
-    if (!dataUrl) dataUrl = placeholderDataUrl(cw, ch, label);
-    imageCache.set(index, dataUrl);
-    step += 1;
-    onProgress?.({ current: step, total: totalSteps });
-    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-    return dataUrl;
+  // Copies of a card share one download and one processed image.
+  const imageCache = new Map<string, string>();
+  const getCardImage = async (remote: string, label: string): Promise<string> => {
+    const cached = imageCache.get(remote);
+    if (cached) return cached;
+    const original = await loadImageDataUrl(remote);
+    if (!original) return placeholderDataUrl(card.w * 4, card.h * 4, label);
+    const prepared = await upscaleImageDataUrl(original, card.w, upscale).catch((error) => {
+      console.error("Upscale card image", error);
+      return original;
+    });
+    imageCache.set(remote, prepared);
+    return prepared;
   };
 
-  const pdf = new jsPDF({
-    orientation: "portrait",
-    unit: "px",
-    format: [pageW, pageH],
-    compress: true,
-  });
-
-  const pxPerMm = dpi / 25.4;
+  // Real millimetres: printing at 100% gives real card sizes.
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
 
   for (let start = 0; start < imageUrls.length; start += CARDS_PER_PAGE) {
-    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-    if (start > 0) pdf.addPage([pageW, pageH], "portrait");
+    if (start > 0) pdf.addPage("a4", "portrait");
+    const page = imageUrls.slice(start, start + CARDS_PER_PAGE);
 
-    const chunkLen = Math.min(CARDS_PER_PAGE, imageUrls.length - start);
-    for (let i = 0; i < chunkLen; i++) {
-      const globalIndex = start + i;
-      const row = Math.floor(i / PDF_COLS);
-      const col = i % PDF_COLS;
-      const x = offX + col * (cw + g);
-      const y = offY + row * (ch + g);
-      const dataUrl = await getCellImage(globalIndex, `Card ${globalIndex + 1}`);
-      pdf.addImage(dataUrl, imageFormatFromDataUrl(dataUrl), x, y, cw, ch, undefined, "FAST");
+    for (const [i, remote] of page.entries()) {
+      const { x, y, w, h } = boxes[i]!;
+      const dataUrl = await getCardImage(remote, `Card ${start + i + 1}`);
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      pdf.addImage(
+        dataUrl,
+        imageFormatFromDataUrl(dataUrl),
+        x,
+        y,
+        w,
+        h,
+        undefined,
+        "FAST"
+      );
+      onProgress?.({ current: start + i + 1, total: imageUrls.length });
+    }
+
+    // After every image, so a neighbour never covers a guide.
+    if (guides && guides.style !== "none") {
+      pdf.setDrawColor(guides.color);
+      pdf.setLineWidth(guides.widthMm);
+      pdf.setLineDashPattern(guides.dashed ? [1, 1] : [], 0);
+      for (const [x1, y1, x2, y2] of guideLines(boxes, page.length, guides.style)) {
+        pdf.line(x1, y1, x2, y2);
+      }
     }
   }
 

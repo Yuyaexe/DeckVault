@@ -2,7 +2,7 @@
 
 ## Versão local
 
-- Versão: `0.2.34`.
+- Versão: `0.2.37`.
 - Uso principal: programa Windows.
 - Uso secundário: navegador local.
 - Armazenamento principal: IndexedDB local.
@@ -64,6 +64,9 @@
 - Fonte: `optcgapi.com` (gratuita, sem chave). O catálogo inteiro (cerca de 4 MB) é baixado uma vez, fica 24 h na memória e é pesquisado localmente, por nome ou número (`OP10-065`). Código em `card-api/onepiece.adapter.ts`.
 - Edições que só o Limitless lista (cartas de premiação) e imagens de promos sem foto vêm da página da carta em `onepiece.limitlesstcg.com`, cruzadas pelo produto do TCGplayer para não repetir. Ficam 24 h na memória; se o site falhar, valem só as edições do catálogo. Desde a 0.2.33.
 - Cartas DON!! (187 na optcgapi, 183 com imagem) agrupadas por personagem; como não têm número, o nome na lista é `DON!! Usopp`. No Proxy, adicionar uma DON!! coloca 10 cópias e a janela de edições oferece todas as DON!! com filtro (desde a 0.2.34). Artes fora do catálogo entram por Upload image.
+- Upscaling no PDF (Nenhum, Bicubic, Lanczos): amplia no próprio computador, para 600 DPI, imagens menores que isso (`src/lib/proxy-print/upscale.ts`). A escolha fica nas preferências; o padrão é Nenhum.
+- PDF em A4 real, em milímetros: a 100% a carta sai no tamanho certo (até a 0.2.34 a folha era criada com 1167 × 1650 mm). Desde a 0.2.35. Guias de corte em `print-layout.ts`: jogo da velha (só entre as cartas), só nas margens (não deixa cor na carta), cantos e contorno, com cor, espessura e tracejado. A sangria existiu na 0.2.35 e na 0.2.36 e foi removida porque o usuário não gostou; não recolocar sem pedido. Jogo da velha e margens desde a 0.2.37.
+- O preview do Proxy abre em "Folha A4" (`ProxySheetPreview.tsx`), com o mesmo layout, guias e upscaling do PDF, e dois níveis de zoom; "Binder" continua disponível. Desde a 0.2.36.
 - Proxy Print: cada carta mostra quantas edições tem; em One Piece, o clique abre um seletor com imagem, edição e raridade. A escolha é gravada na linha da lista (`| url`) e vale para as cópias daquela linha. Para misturar edições, use linhas separadas (`3 ...` e `1 ...`).
 - Trocar a edição mantém a página do binder. Voltar a uma edição anterior funciona também em Pokémon e Riftbound.
 - Sem o catálogo, o deck ainda é impresso, só com a arte normal. As imagens públicas de One Piece têm a marca "SAMPLE".
@@ -82,7 +85,7 @@
 - `npm run build` — aprovado.
 - `npm run desktop:dev` — aprovado com Electron 44.4.5.
 - `npm audit` — 0 vulnerabilidades.
-- Último aplicativo instalado validado: 0.2.34 em 2026-12-31, por cima da 0.2.33, com backup verificado antes, perfil idêntico e dados lidos em uma cópia.
+- Último aplicativo instalado validado: 0.2.37 em 2026-12-31, por cima da 0.2.36, com backup verificado antes, perfil idêntico e dados lidos em uma cópia.
 - Instalação anterior validada: 0.2.31 em 2026-12-25, por cima da 0.2.30, com backup verificado antes, perfil idêntico e dados lidos em uma cópia.
 - Instalação anterior validada: 0.2.30 em 2026-12-25, por cima da 0.2.29, com backup verificado antes, perfil idêntico e dados lidos em uma cópia.
 - Instalação anterior validada: 0.2.29 em 2026-12-25, por cima da 0.2.28. O perfil real ficou idêntico ao backup feito antes, e o programa instalado leu todos os dados em uma cópia.
@@ -94,9 +97,9 @@
 
 ## Instalador
 
-O último instalador gerado fica em `releases/build/DeckVault-Setup-0.2.34.exe`.
+O último instalador gerado fica em `releases/build/DeckVault-Setup-0.2.37.exe`.
 
-SHA-256: `003A9879AE959638EEA9F35712F39F72DEE10ABB100383C7CA9A954AC57D7CB7`.
+SHA-256: `292228AA1F7DBF9D10C7724F0EE2ED8454977036695A6AEEDB7C7BBB97826A28`.
 
 Os instaladores anteriores foram guardados em `releases/anteriores/0.2.31/` (SHA-256 `B7378BA3ADD6D862F2C42E60F6EFAEA8FA18158E19E34F9B8DFFCD6665BC8B87`), `releases/anteriores/0.2.27/` (SHA-256 `A1A76F5806F7BE95EF80D860397C12B991807EEFADF76CC7285E4F3C5B38934B`), `releases/anteriores/0.2.26/` (SHA-256 `2A8754808FDCB69CA74F9CA096FF2D41A8AF78F16188CCBF8AF3A952205DF207`), `releases/anteriores/0.2.25/` (SHA-256 `D88F5DBA4E23290239FFE80EEB0C4F8C525DF591AB21200A65EFEFD3F81F8786`) e `releases/anteriores/0.2.24/` (SHA-256 `2D60E4E6E929A08B27A88FCAA753ACFFC42C83EA355BADF84BA12A773BF22956`), porque `npm run desktop:clean` apaga `releases/build`. Os da 0.2.28 à 0.2.30 foram apagados a pedido do usuário.
 
