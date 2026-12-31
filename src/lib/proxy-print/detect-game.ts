@@ -69,7 +69,7 @@ export function detectGameFromText(text: string): ProxyGame | null {
       scores.onepiece += 5;
       continue;
     }
-    if (ONEPIECE_SET_ID.test(line)) {
+    if (ONEPIECE_SET_ID.test(line) || /^(?:\d+\s*x?\s*)?DON!!/i.test(line)) {
       scores.onepiece += 4;
       continue;
     }

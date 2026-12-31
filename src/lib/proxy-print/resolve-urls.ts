@@ -12,7 +12,6 @@ const DIGIMON_IMG_HD = (id: string) =>
   `https://images.digimoncard.io/images/cards/${id.toUpperCase()}.jpg`;
 const DIGIMON_IMG_OFFICIAL = (id: string) =>
   `https://world.digimoncard.com/images/cardlist/card/${id.toUpperCase()}.png`;
-const ONEPIECE_CDN = "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/one-piece";
 
 const BATCH_SIZE = 80;
 
@@ -98,28 +97,6 @@ async function resolveYugioh(entries: DeckEntry[]): Promise<Record<string, strin
     const card = cardsById.get(parseInt(key, 10));
     const url = card?.card_images?.[0]?.image_url;
     if (url) keyToUrl[key] = url;
-  }
-  return keyToUrl;
-}
-
-function onepieceSetFolder(cardId: string): string {
-  const cid = cardId.toUpperCase();
-  if (cid.startsWith("P-")) return "P";
-  const m = cid.match(/^([A-Z]+\d+)-/);
-  return m ? m[1] : cid.split("-")[0];
-}
-
-function onepieceCdnUrl(cardId: string, variant: number): string {
-  const cid = cardId.toUpperCase();
-  const folder = onepieceSetFolder(cid);
-  if (variant <= 0) return `${ONEPIECE_CDN}/${folder}/${cid}_EN.webp`;
-  return `${ONEPIECE_CDN}/${folder}/${cid}_p${variant}_EN.webp`;
-}
-
-async function resolveOnepiece(entries: DeckEntry[]): Promise<Record<string, string>> {
-  const keyToUrl: Record<string, string> = {};
-  for (const key of uniqueKeysPreserveOrder(entries)) {
-    keyToUrl[key] = onepieceCdnUrl(key, 0);
   }
   return keyToUrl;
 }
@@ -241,7 +218,6 @@ export async function resolveProxyImageUrls(
   options?: { pokemonLocale?: CatalogSearchLocale }
 ): Promise<Record<string, string>> {
   if (game === "yugioh") return resolveYugioh(entries);
-  if (game === "onepiece") return resolveOnepiece(entries);
   if (game === "digimon") return resolveDigimon(entries);
   if (game === "pokemon") return resolvePokemon(entries, options?.pokemonLocale ?? "en");
   if (game === "dragonball") return resolveDragonball(entries);

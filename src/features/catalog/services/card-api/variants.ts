@@ -74,9 +74,9 @@ function digimonPrintToVariant(print: CardSearchResult): CardPrintVariant {
   };
 }
 
-function riftboundPrintToVariant(print: CardSearchResult): CardPrintVariant {
+function catalogPrintToVariant(print: CardSearchResult, gameSlug: string): CardPrintVariant {
   return {
-    key: `riftbound:${print.externalId}`,
+    key: `${gameSlug}:${print.externalId}`,
     setCode: print.setCode,
     setName: print.setName,
     collectorNumber: print.collectorNumber,
@@ -101,10 +101,11 @@ export function getSearchResultVariants(
     }
   }
 
-  if (gameSlug === "riftbound") {
-    const prints = result.metadata?.riftboundPrints as CardSearchResult[] | undefined;
-    if (prints?.length) return prints.map(riftboundPrintToVariant);
-    return [riftboundPrintToVariant(result)];
+  if (gameSlug === "riftbound" || gameSlug === "onepiece") {
+    const prints = result.metadata?.[`${gameSlug}Prints`] as CardSearchResult[] | undefined;
+    return (prints?.length ? prints : [result]).map((print) =>
+      catalogPrintToVariant(print, gameSlug)
+    );
   }
 
   if (gameSlug === "yugioh") {

@@ -30,6 +30,7 @@ import {
   DEFAULT_CARD_SIZE_FOR_GAME,
   DEFAULT_PDF_DPI,
   GAME_LABELS,
+  SLOTS_PER_SPREAD,
   type CardSizePreset,
   type ProxyGame,
   type ProxyPrintSlot,
@@ -43,6 +44,9 @@ import { toast } from "sonner";
 type InputMode = "paste" | "file";
 
 const AUTO_PREVIEW_MS = 700;
+
+/** Picks of these games are written to the deck line, so they survive a new preview. */
+const DECK_LINE_PRINT_KEY = /^(?:pokemon|riftbound|onepiece):/;
 
 export function ProxyPrintPanel() {
   const t = useT();
@@ -139,10 +143,14 @@ export function ProxyPrintPanel() {
         if (!target) return prev;
 
         const overrides = variantOverridesRef.current;
-        overrides.set(target.resolveKey, update);
-        // Catalog picks clear `| image` from the deck line — keep override under the base key too.
         const baseKey = resolveKeyWithoutCustomImage(target.resolveKey);
-        if (baseKey !== target.resolveKey) {
+        if (DECK_LINE_PRINT_KEY.test(update.selectedVariantKey ?? "")) {
+          // The deck line holds the pick; a leftover override would undo going back to a print.
+          overrides.delete(target.resolveKey);
+          overrides.delete(baseKey);
+        } else {
+          // Catalog picks clear `| image` from the deck line — keep override under the base key too.
+          overrides.set(target.resolveKey, update);
           overrides.set(baseKey, update);
         }
 
@@ -162,13 +170,8 @@ export function ProxyPrintPanel() {
 
       if (!sourceQuery || !update.imageUrl) return;
 
-      // Pokemon print picks must survive rebuilding the preview and reusing the deck list.
-      if (update.selectedVariantKey?.startsWith("pokemon:")) {
-        setDeckText((text) => deckLineWithVariantImage(text, sourceQuery, update.imageUrl));
-        return;
-      }
-
-      if (update.selectedVariantKey?.startsWith("riftbound:")) {
+      // Print picks must survive rebuilding the preview and reusing the deck list.
+      if (DECK_LINE_PRINT_KEY.test(update.selectedVariantKey ?? "")) {
         setDeckText((text) => deckLineWithVariantImage(text, sourceQuery, update.imageUrl));
         return;
       }
@@ -225,7 +228,9 @@ export function ProxyPrintPanel() {
   const commitPreviewSlots = useCallback((resolved: ProxyPrintSlot[], requestId: number) => {
     if (requestId !== previewRequestRef.current) return false;
     setSlots(resolved);
-    setSpreadIndex(0);
+    // Changing a print rebuilds the preview: stay on the page being edited.
+    const lastSpread = Math.max(0, Math.ceil(resolved.length / SLOTS_PER_SPREAD) - 1);
+    setSpreadIndex((index) => Math.min(index, lastSpread));
     return true;
   }, []);
 
@@ -443,7 +448,7 @@ export function ProxyPrintPanel() {
       result: import("@/features/catalog/services/card-api/types").CardSearchResult,
       game: { slug: string }
     ) => {
-      if (game.slug !== "yugioh" && game.slug !== "pokemon" && game.slug !== "digimon" && game.slug !== "riftbound") {
+      if (game.slug !== "yugioh" && game.slug !== "pokemon" && game.slug !== "digimon" && game.slug !== "riftbound" && game.slug !== "onepiece") {
         toast.error("This game is not supported by Proxy Print.");
         return;
       }
@@ -456,16 +461,23 @@ export function ProxyPrintPanel() {
             ? result.collectorNumber ?? result.externalId ?? result.name
             : proxyGame === "riftbound"
               ? result.externalId
-            : result.name;
+              : proxyGame === "onepiece"
+                ? [result.metadata.type === "DON!!" ? null : result.collectorNumber, result.name]
+                    .filter(Boolean)
+                    .join(" ")
+                : result.name;
 
       const pokemonImage =
         proxyGame === "pokemon" ? pokemonPrintImage(result) : null;
-      const riftboundImage = proxyGame === "riftbound" ? result.imageUrl : null;
+      // A One Piece deck always uses ten DON!! cards.
+      const quantity = proxyGame === "onepiece" && result.metadata.type === "DON!!" ? 10 : 1;
+      const catalogImage =
+        proxyGame === "riftbound" || proxyGame === "onepiece" ? result.imageUrl : null;
       const nextLine =
         proxyGame === "pokemon" && pokemonImage
           ? `#${proxyGame}\n1 ${cardRef} | ${pokemonImage}`
-          : riftboundImage
-            ? `#${proxyGame}\n1 ${cardRef} | ${riftboundImage}`
+          : catalogImage
+            ? `#${proxyGame}\n${quantity} ${cardRef} | ${catalogImage}`
           : `#${proxyGame}\n1 ${cardRef}`;
       setDeckText((current) => {
         const trimmed = current.trimEnd();

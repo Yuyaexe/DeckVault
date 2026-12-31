@@ -26,6 +26,7 @@ const ART_HINT_TOKENS = new Set([
 const DIGIMON_SET_ID = /\b(?:BT|EX|LM|P|ST)\d{1,2}-\d{2,3}(?:_P\d+)?\b/i;
 const YGO_PASSCODE = /^\d{8}$/;
 const ONEPIECE_ID_INLINE = /\b(?:OP|ST|EB|PRB)\d{2}-\d{3}\b/i;
+const DON_CARD = /^DON!!/i;
 const DRAGONBALL_ID = /\b((?:FB|FS|SB|FP)\d{2}-\d{2,3})\b/i;
 
 function normalizeGameAlias(raw: string): ProxyGame | null {
@@ -38,7 +39,9 @@ function normalizeGameAlias(raw: string): ProxyGame | null {
 function sniffLineGame(body: string, fallback: ProxyGame): ProxyGame {
   const trimmed = body.trim();
   if (YGO_PASSCODE.test(trimmed)) return "yugioh";
-  if (ONEPIECE_ID_INLINE.test(trimmed)) return "onepiece";
+  if (ONEPIECE_ID_INLINE.test(trimmed) || DON_CARD.test(trimmed)) return "onepiece";
+  // Digimon also has P-000 promos: inside a One Piece list they are One Piece.
+  if (fallback === "onepiece" && /\bP-\d{3}\b/i.test(trimmed)) return "onepiece";
   if (DRAGONBALL_ID.test(trimmed)) return "dragonball";
   if (DIGIMON_SET_ID.test(trimmed)) return "digimon";
   const tokens = trimmed.split(/\s+/);

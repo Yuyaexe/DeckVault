@@ -26,6 +26,7 @@ function tcgPlayerSearchUrl(card: DemoOwnedCard["card"]): string {
     yugioh: "yugioh",
     pokemon: "pokemon",
     digimon: "digimon-card-game",
+    onepiece: "one-piece-card-game",
   };
   const segment = paths[card.gameSlug] ?? "all";
   return `https://www.tcgplayer.com/search/${segment}/product?q=${searchQuery}`;

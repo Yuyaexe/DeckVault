@@ -123,6 +123,7 @@ export const DEMO_GAMES = [
   { id: "a0000000-0000-4000-8000-000000000002", slug: "pokemon", name: "Pokemon" },
   { id: "a0000000-0000-4000-8000-000000000003", slug: "digimon", name: "Digimon" },
   { id: "a0000000-0000-4000-8000-000000000004", slug: "riftbound", name: "Riftbound" },
+  { id: "a0000000-0000-4000-8000-000000000005", slug: "onepiece", name: "One Piece" },
 ] as const;
 
 export const DEFAULT_COLLECTION_ID = "demo-collection-1";

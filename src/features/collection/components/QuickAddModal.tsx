@@ -120,6 +120,7 @@ export function QuickAddModal({
   const [advancedSearchNonce, setAdvancedSearchNonce] = useState(0);
   const [mobileAdvancedTab, setMobileAdvancedTab] = useState<"filters" | "results">("filters");
   const [adding, setAdding] = useState(false);
+  const [loadingPrints, setLoadingPrints] = useState(false);
   const [previewCard, setPreviewCard] = useState<CardSearchResult | null>(null);
   const [resizingSidebar, setResizingSidebar] = useState(false);
   const resizeWidthRef = useRef<number | null>(null);
@@ -498,8 +499,26 @@ export function QuickAddModal({
     }
   };
 
-  const handleCardClick = (result: CardSearchResult) => {
-    setLastSelectedKey(searchResultKey(result));
+  /** Search results only carry the main catalog; prize cards come with the card details. */
+  const withAllOnepiecePrints = async (result: CardSearchResult): Promise<CardSearchResult> => {
+    setLoadingPrints(true);
+    try {
+      const res = await fetch(
+        `/api/cards/detail?game=onepiece&id=${encodeURIComponent(result.externalId)}`
+      );
+      const json = (await res.json()) as { result?: CardSearchResult | null };
+      return json.result ?? result;
+    } catch {
+      return result;
+    } finally {
+      setLoadingPrints(false);
+    }
+  };
+
+  const handleCardClick = async (clicked: CardSearchResult) => {
+    if (loadingPrints) return;
+    setLastSelectedKey(searchResultKey(clicked));
+    const result = game.slug === "onepiece" ? await withAllOnepiecePrints(clicked) : clicked;
     if (game.slug === "yugioh") {
       void handleAdd(result);
       return;
@@ -651,8 +670,9 @@ export function QuickAddModal({
         <div
           ref={searchPanelRef}
           className={cn(
-            pendingCard && "hidden",
-            isAdvancedMode
+            pendingCard
+              ? "hidden"
+              : isAdvancedMode
               ? "flex min-h-0 flex-1 flex-col gap-3"
               : game.slug === "pokemon"
                 ? "flex min-h-0 flex-col gap-3"
@@ -818,7 +838,7 @@ export function QuickAddModal({
                             <div key={key} data-quick-add-card={key} className="group relative">
                               <button
                                 type="button"
-                                onClick={() => handleCardClick(result)}
+                                onClick={() => void handleCardClick(result)}
                                 className={cn(
                                   "flex w-full flex-col rounded-lg p-1 text-left transition-all hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                                   isLastSelected && "bg-primary/10 ring-2 ring-primary shadow-md shadow-primary/20"
@@ -981,7 +1001,7 @@ export function QuickAddModal({
             )}
 
             <ScrollArea className="min-h-0 flex-1 pr-3">
-              {showRefetchIndicator && (
+              {(showRefetchIndicator || loadingPrints) && (
                 <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   {t("quickAdd.updating")}
@@ -1010,7 +1030,7 @@ export function QuickAddModal({
                       <div key={key} data-quick-add-card={key} className="group relative">
                         <button
                           type="button"
-                          onClick={() => handleCardClick(result)}
+                          onClick={() => void handleCardClick(result)}
                           className={cn(
                             "flex w-full flex-col rounded-lg p-1.5 text-left transition-all duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                             isLastSelected && "bg-primary/10 ring-2 ring-primary shadow-md shadow-primary/20"
@@ -1046,6 +1066,11 @@ export function QuickAddModal({
                           {game.slug === "yugioh" && result.setCode && (
                             <p className="mt-0.5 truncate text-center text-[10px] text-muted-foreground">
                               {result.setCode}
+                            </p>
+                          )}
+                          {game.slug === "onepiece" && (result.collectorNumber ?? result.setName) && (
+                            <p className="mt-0.5 truncate text-center text-[10px] text-muted-foreground">
+                              {result.collectorNumber ?? result.setName}
                             </p>
                           )}
                         </button>

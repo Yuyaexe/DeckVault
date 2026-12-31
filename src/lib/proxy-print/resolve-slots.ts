@@ -5,6 +5,7 @@ import {
   pickDragonballVariant,
   resolveDragonballEntriesBulk,
 } from "@/lib/proxy-print/dragonball-resolve";
+import { pickOnepieceVariant, resolveOnepieceEntriesBulk } from "@/lib/proxy-print/onepiece-resolve";
 import { resolveRiftboundEntriesBulk } from "@/lib/proxy-print/riftbound-resolve";
 import { deckEntryResolveKey, uniqueEntriesPreserveOrder } from "@/lib/proxy-print/parse-deck";
 import { isUserUploadedCustomImage } from "@/lib/proxy-print/preview-image";
@@ -223,6 +224,7 @@ function pickVariantForGame(
   }
   if (game === "digimon") return pickDigimonVariant(variants, entry);
   if (game === "dragonball") return pickDragonballVariant(variants, entry);
+  if (game === "onepiece") return pickOnepieceVariant(variants, entry);
   if (game === "yugioh") return pickYgoVariant(variants, entry);
   return variants[0] ?? null;
 }
@@ -303,6 +305,7 @@ async function resolveEntriesByGame(
   if (game === "digimon") return resolveDigimonEntriesBulk(entries);
   if (game === "dragonball") return resolveDragonballEntriesBulk(entries);
   if (game === "riftbound") return resolveRiftboundEntriesBulk(entries);
+  if (game === "onepiece") return resolveOnepieceEntriesBulk(entries);
   return resolveSimpleGameEntriesBulk(game, entries, options);
 }
 

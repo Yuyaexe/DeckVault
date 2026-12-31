@@ -10,6 +10,8 @@ import { searchPokemonPage } from "@/features/catalog/services/card-api/pokemon.
 
 const SEARCH_RESULT_LIMIT = 24;
 const YUGIOH_SEARCH_RESULT_LIMIT = 80;
+/** Popular characters have over 100 different cards. */
+const ONEPIECE_SEARCH_RESULT_LIMIT = 150;
 
 export async function GET(request: NextRequest) {
   const limited = enforceCatalogRateLimit(request, "cards-search");
@@ -54,10 +56,15 @@ export async function GET(request: NextRequest) {
       game === "yugioh" ? { locale } : undefined
     );
 
-    results = dedupeSearchResults(rankSearchResults(query, results), game).slice(
-      0,
-      game === "yugioh" ? YUGIOH_SEARCH_RESULT_LIMIT : SEARCH_RESULT_LIMIT
-    );
+    if (game === "onepiece") {
+      // Already ranked, and card numbers (OP10-065) are valid searches here.
+      results = results.slice(0, ONEPIECE_SEARCH_RESULT_LIMIT);
+    } else {
+      results = dedupeSearchResults(rankSearchResults(query, results), game).slice(
+        0,
+        game === "yugioh" ? YUGIOH_SEARCH_RESULT_LIMIT : SEARCH_RESULT_LIMIT
+      );
+    }
 
     if (game === "yugioh") {
       results = results.map((result) => {

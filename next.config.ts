@@ -15,7 +15,6 @@ const nextConfig: NextConfig = {
         hostname,
       })),
       { protocol: "https", hostname: "**.supabase.co" },
-      { protocol: "https", hostname: "**.cardtrader.com" },
     ],
   },
 };

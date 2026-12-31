@@ -132,7 +132,7 @@ export function QuickAddVariantPicker({
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <RarityBadge rarity={variant.rarity} gameSlug={gameSlug} size="md" />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
+                      <p className="break-words text-sm font-medium">
                         {variant.setName ?? t("quickAdd.unknownSet")}
                         {variant.variantLabel ? ` · ${variant.variantLabel}` : ""}
                       </p>

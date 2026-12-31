@@ -47,6 +47,9 @@ interface ProxyBinderPreviewProps {
   onSlotUpdate?: (slotId: string, update: SlotUpdate, sourceQuery: string | null) => void;
 }
 
+/** Long lists (all DON!! cards) get a text filter. */
+const VARIANT_FILTER_MIN = 24;
+
 function variantFields(variant: ProxyCardVariant): SlotUpdate {
   return {
     imageUrl: variant.imageUrl,
@@ -80,9 +83,14 @@ function proxySlotToOwnedCard(slot: ProxyPrintSlot): DemoOwnedCard {
     slot.game === "pokemon" && slot.selectedVariantKey?.startsWith("pokemon:")
       ? slot.selectedVariantKey.slice("pokemon:".length)
       : null;
+  const onepieceExternalId =
+    slot.game === "onepiece" && slot.selectedVariantKey?.startsWith("onepiece:")
+      ? slot.selectedVariantKey.slice("onepiece:".length)
+      : null;
   const externalId =
     yugiohPasscode ??
     pokemonExternalId ??
+    onepieceExternalId ??
     (slot.game === "digimon" || slot.game === "onepiece" || slot.game === "dragonball" || slot.game === "riftbound"
       ? slot.entryKey
       : null);
@@ -99,7 +107,7 @@ function proxySlotToOwnedCard(slot: ProxyPrintSlot): DemoOwnedCard {
       gameSlug: slot.game,
       gameName: game?.name ?? GAME_LABELS[slot.game],
       externalId,
-      name: slot.name,
+      name: slot.game === "onepiece" ? slot.name.replace(slot.entryKey, "").trim() || slot.name : slot.name,
       setCode: selectedVariant?.setCode ?? setLineCode ?? null,
       setName: selectedVariant?.setName ?? setLineName ?? null,
       collectorNumber: null,
@@ -191,6 +199,7 @@ const BinderSlot = memo(function BinderSlot({
 }) {
   const t = useT();
   const hasVariants = slot.variants.length > 1;
+  const opensPicker = slot.game === "pokemon" || (slot.game === "onepiece" && hasVariants);
 
   return (
     <div className="group flex min-h-0 flex-col gap-0.5">
@@ -203,17 +212,18 @@ const BinderSlot = memo(function BinderSlot({
         <button
           type="button"
           className="absolute inset-0 z-0 cursor-pointer"
-          onClick={slot.game === "pokemon" ? onEdit : onCycle}
-          aria-label={slot.game === "pokemon" ? t("pokemonSearch.choosePrint") : hasVariants ? t("proxyPrint.cycleVariant") : slot.name}
+          onClick={opensPicker ? onEdit : onCycle}
+          aria-label={opensPicker ? t("proxyPrint.choosePrint") : hasVariants ? t("proxyPrint.cycleVariant") : slot.name}
           title={slot.setLine ?? slot.name}
         />
         <BinderThumb src={slot.imageUrl} alt={slot.name} />
+        {hasVariants ? (
+          <span className="pointer-events-none absolute bottom-0.5 right-0.5 flex items-center gap-0.5 rounded bg-black/70 px-1 py-0.5 text-[9px] font-medium tabular-nums text-white">
+            <Layers className="h-2.5 w-2.5" aria-hidden />
+            {slot.variants.length}
+          </span>
+        ) : null}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-end gap-0.5 p-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
-          {hasVariants ? (
-            <span className="rounded bg-black/60 px-1 py-0.5 text-[8px] text-white/90">
-              <Layers className="inline h-2.5 w-2.5" />
-            </span>
-          ) : null}
           <Button
             type="button"
             variant="secondary"
@@ -328,6 +338,12 @@ export const ProxyBinderPreview = memo(function ProxyBinderPreview({
   const [draftVariantKey, setDraftVariantKey] = useState<string | null>(null);
 
   const editSlot = slots.find((s) => s.slotId === editSlotId) ?? null;
+  const [variantQuery, setVariantQuery] = useState("");
+  const hasEditVariants = (editSlot?.variants.length ?? 0) > 1;
+  const variantWords = variantQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  const shownVariants = (editSlot?.variants ?? []).filter((variant) =>
+    variantWords.every((word) => variant.label.toLowerCase().includes(word))
+  );
   const previewSlot = slots.find((s) => s.slotId === previewSlotId) ?? null;
   const previewOwnedCard = previewSlot ? proxySlotToOwnedCard(previewSlot) : null;
 
@@ -363,6 +379,7 @@ export const ProxyBinderPreview = memo(function ProxyBinderPreview({
   const onSpread = spreadSlots.filter(Boolean).length;
 
   const openEdit = useCallback((slot: ProxyPrintSlot) => {
+    setVariantQuery("");
     setEditSlotId(slot.slotId);
     setDraftVariantKey(slot.selectedVariantKey);
     setUrlDraft(slot.imageUrl?.startsWith("blob:") ? "" : (slot.imageUrl ?? ""));
@@ -499,9 +516,13 @@ export const ProxyBinderPreview = memo(function ProxyBinderPreview({
       )}
 
       <Dialog open={Boolean(editSlot)} onOpenChange={(open) => !open && closeEdit()}>
-        <DialogContent className={editSlot?.game === "pokemon" ? "sm:max-w-5xl max-h-[94dvh] overflow-y-auto" : "sm:max-w-md"}>
+        <DialogContent className={editSlot?.game === "pokemon"
+          ? "sm:max-w-5xl max-h-[94dvh] overflow-y-auto"
+          : hasEditVariants ? "sm:max-w-3xl max-h-[94dvh] overflow-y-auto" : "sm:max-w-md"}>
           <DialogHeader>
-            <DialogTitle>{t(editSlot?.game === "pokemon" ? "pokemonSearch.choosePrint" : "proxyPrint.customImageTitle")}</DialogTitle>
+            <DialogTitle>{t(editSlot?.game === "pokemon"
+              ? "pokemonSearch.choosePrint"
+              : hasEditVariants ? "proxyPrint.choosePrint" : "proxyPrint.customImageTitle")}</DialogTitle>
             <DialogDescription>{activeVariantLabel}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -517,25 +538,48 @@ export const ProxyBinderPreview = memo(function ProxyBinderPreview({
                 });
                 closeEdit();
               }} />}
-            {editSlot && editSlot.variants.length > 1 ? (
+            {editSlot && hasEditVariants ? (
               <div className="space-y-2">
-                <Label>{t("proxyPrint.pickVariant")}</Label>
-                <div className="flex max-h-36 flex-col gap-1 overflow-y-auto">
-                  {editSlot.variants.map((variant) => (
-                    <Button
+                <Label>
+                  {t("proxyPrint.pickVariant")} ({shownVariants.length})
+                </Label>
+                {editSlot.variants.length > VARIANT_FILTER_MIN && (
+                  <Input
+                    value={variantQuery}
+                    onChange={(event) => setVariantQuery(event.target.value)}
+                    placeholder={t("proxyPrint.filterVariants")}
+                    aria-label={t("proxyPrint.filterVariants")}
+                  />
+                )}
+                <div className="grid max-h-[55dvh] grid-cols-2 gap-2 overflow-y-auto p-1 sm:grid-cols-4">
+                  {shownVariants.map((variant) => (
+                    <button
                       key={variant.key}
                       type="button"
-                      variant={draftVariantKey === variant.key ? "default" : "outline"}
-                      size="sm"
-                      className="h-auto justify-start whitespace-normal py-2 text-left text-xs"
+                      aria-pressed={draftVariantKey === variant.key}
+                      className={cn(
+                        "flex flex-col gap-1.5 rounded-lg border p-1.5 text-left transition-colors hover:border-primary/60 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        draftVariantKey === variant.key
+                          ? "border-primary bg-primary/10"
+                          : "border-border/60"
+                      )}
                       onClick={() => {
-                        setDraftVariantKey(variant.key);
-                        setUrlDraft(variant.imageUrl);
-                        if (editSlot) emitSlotUpdate(editSlot, variantFields(variant));
+                        emitSlotUpdate(editSlot, variantFields(variant));
+                        closeEdit();
                       }}
                     >
-                      {variant.label}
-                    </Button>
+                      <span className="relative block aspect-[63/88] w-full overflow-hidden rounded-md bg-muted/40">
+                        <BinderThumb src={variant.imageUrl} alt={variant.label} />
+                      </span>
+                      <span className="flex items-start gap-1.5">
+                        {variant.rarity ? (
+                          <RarityBadge rarity={variant.rarity} gameSlug={editSlot.game} size="sm" />
+                        ) : null}
+                        <span className="line-clamp-3 min-w-0 flex-1 break-words text-xs leading-4">
+                          {variant.label}
+                        </span>
+                      </span>
+                    </button>
                   ))}
                 </div>
               </div>
